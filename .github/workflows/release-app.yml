@@ -1,0 +1,37 @@
+# Đóng gói app Android và đưa lên GitHub Release khi đẩy tag phiên bản, ví dụ v1.0.0.
+name: Phát hành app
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+      - name: Đóng gói APK
+        run: |
+          gradle -p android assembleRelease -PappVersion="${GITHUB_REF_NAME#v}"
+          cp android/app/build/outputs/apk/release/app-release.apk "NhietLuongKe-AIoT-$GITHUB_REF_NAME.apk"
+      - name: Kiểm tra APK
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose "NhietLuongKe-AIoT-$GITHUB_REF_NAME.apk"
+          "$tools/aapt2" dump badging "NhietLuongKe-AIoT-$GITHUB_REF_NAME.apk" | grep -E '^(package|sdkVersion|targetSdkVersion|application-label:|launchable)'
+      - name: Tạo Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "NhietLuongKe-AIoT-$GITHUB_REF_NAME.apk" \
+            --title "Nhiệt lượng kế AIoT $GITHUB_REF_NAME" --notes-file android/ghi-chu-phat-hanh.md

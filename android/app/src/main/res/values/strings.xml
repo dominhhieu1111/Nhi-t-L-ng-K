@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nhiệt lượng kế</string>
+    <!-- Địa chỉ web mà app mở. Đổi máy chủ thì sửa dòng này rồi phát hành lại. -->
+    <string name="start_url" translatable="false">https://binh-nhiet-luong-ke.onrender.com/?app=1#tong-quan</string>
+    <string name="loading">Đang kết nối máy chủ…\nLần đầu có thể mất tới 1 phút.</string>
+    <string name="offline_title">Không kết nối được máy chủ</string>
+    <string name="offline_hint">Kiểm tra mạng của điện thoại rồi thử lại.</string>
+    <string name="retry">Thử lại</string>
+    <string name="saved">Đã lưu %1$s vào thư mục Download</string>
+    <string name="save_failed">Không lưu được file</string>
+</resources>
