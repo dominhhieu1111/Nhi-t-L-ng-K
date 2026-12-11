@@ -26,6 +26,7 @@ const SERVER_ERRORS: Record<string, string> = {
 };
 const DEVICE_REASONS: Record<string, string> = {
   too_hot: 'nước đang ≥ 80 °C nên không cho bật',
+  at_target: 'nước đã tới nhiệt độ tự ngắt, muốn đun tiếp hãy tăng hoặc bỏ mốc',
   temp_sensor: 'mất cảm biến nhiệt DS18B20',
   expired: 'lệnh đến quá trễ (> 30 giây)',
   bad_value: 'giá trị không hợp lệ',
@@ -49,7 +50,7 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   const control = data.meta.control;
   const live = data.live;
   // Công tắc theo heater_enabled (PTC được phép chạy, bật từ web, app hay màn cảm ứng),
-  // không theo relay: lúc giữ nhiệt relay tự ngắt/đóng nhưng PTC vẫn đang "bật".
+  // không theo relay.
   const heaterOn = typeof live?.heaterEnabled === 'boolean' ? live.heaterEnabled : live?.heater === true;
   const heaterKnown = typeof live?.heaterEnabled === 'boolean' || typeof live?.heater === 'boolean';
   const [pin, setPin] = useState<string | null>(readPin);
@@ -58,8 +59,20 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
   const [locked, setLocked] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; tone: Tone } | null>(null);
   const [pending, setPending] = useState<{ id: string; cmd: ControlCommand; since: number } | null>(null);
-  const [target, setTarget] = useState(isNum(live?.target) ? live!.target! : 60);
+  const savedTarget = isNum(live?.target) ? live!.target! : null; // mốc tự ngắt đang lưu trên thiết bị
+  const [targetDraft, setTargetDraft] = useState(savedTarget !== null ? String(savedTarget) : '');
   const queued = useRef<ControlCommand | null>(null);
+
+  // Thiết bị báo mốc mới thì ô hiện theo; đang gõ dở thì không bị ghi đè vì mốc không đổi.
+  useEffect(() => {
+    setTargetDraft(savedTarget !== null ? String(savedTarget) : '');
+  }, [savedTarget]);
+
+  // Tới mốc, thiết bị tự ngắt: thay dòng "đã BẬT" còn lại từ lúc bấm.
+  const targetCut = !heaterOn && live?.safety === 'target';
+  useEffect(() => {
+    if (targetCut) setFeedback({ text: 'Nước đã tới nhiệt độ đặt, PTC đã tự ngắt.', tone: 'ok' });
+  }, [targetCut]);
 
   // Thiết bị xác nhận lệnh qua meta.control.lastAck.
   useEffect(() => {
@@ -73,8 +86,8 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
       else if (c.cmd === 'off') text = 'Thiết bị xác nhận: PTC đã TẮT.';
       else if (c.cmd === 'cal_empty') text = 'Đã lưu hiệu chuẩn bình rỗng (khoảng cách cảm biến → đáy).';
       else if (c.cmd === 'cal_full') text = 'Đã lưu hiệu chuẩn bình đầy: mực nước hiện tại = 100 %.';
-      else if ('value' in c && c.value !== null) text = `Thiết bị xác nhận: giữ nhiệt ở ${c.value} °C.`;
-      else text = 'Thiết bị xác nhận: đã bỏ chế độ giữ nhiệt.';
+      else if ('value' in c && c.value !== null) text = `Thiết bị xác nhận: PTC sẽ tự ngắt ở ${c.value} °C.`;
+      else text = 'Thiết bị xác nhận: đã bỏ mốc tự ngắt.';
       setFeedback({ text, tone: 'ok' });
     } else {
       setFeedback({ text: `Thiết bị từ chối: ${DEVICE_REASONS[ack.reason ?? ''] ?? ack.reason ?? 'không rõ lý do'}.`, tone: 'bad' });
@@ -135,6 +148,17 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
     if (next) send(next, value);
   }
 
+  // Chỉ kiểm tra khi bấm Đặt, không sửa số trong lúc đang gõ (trước đây gõ "60" bị ép thành 80).
+  function submitTarget(e: FormEvent) {
+    e.preventDefault();
+    const value = Number(targetDraft.replace(',', '.'));
+    if (!targetDraft.trim() || !Number.isFinite(value) || value < 30 || value > 80) {
+      setFeedback({ text: 'Nhập nhiệt độ tự ngắt từ 30 đến 80 °C.', tone: 'bad' });
+      return;
+    }
+    send({ cmd: 'set_target', value });
+  }
+
   const disabled = locked || !control.ready || Boolean(pending);
   // Thiếu chỉ số để tính c đo thì không cho bật (máy chủ cũng chặn); tắt thì lúc nào cũng được.
   const missing = control.missing ?? [];
@@ -159,7 +183,8 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
         <div>
           <p className="control-value mono">{fmt(live?.p, 1)}<small> W</small></p>
           <p className="control-sub">
-            {isNum(live?.target) ? `Giữ nhiệt ở ${fmt(live!.target, 0)} °C` : 'Bật/tắt thủ công'}
+            {savedTarget === null ? 'Chưa đặt nhiệt độ tự ngắt'
+              : targetCut ? `Đã tự ngắt ở mốc ${fmt(savedTarget, 0)} °C` : `Tự ngắt ở ${fmt(savedTarget, 0)} °C`}
           </p>
         </div>
       </div>
@@ -171,13 +196,13 @@ export function ControlCard({ data, refresh }: { data: Dashboard; refresh: () =>
         <button type="button" className="btn btn--ghost" disabled={disabled || (heaterKnown && !heaterOn)} onClick={() => send({ cmd: 'off' })}>Tắt PTC</button>
       </div>
 
-      <form className="target-row" onSubmit={(e) => { e.preventDefault(); send({ cmd: 'set_target', value: target }); }}>
-        <label htmlFor="target-input"><Icon name="target" size={16} /> Giữ nhiệt</label>
-        <input id="target-input" type="number" min={30} max={80} step={1} value={target}
-          onChange={(e) => setTarget(Math.min(80, Math.max(30, Number(e.target.value) || 30)))} />
+      <form className="target-row" noValidate onSubmit={submitTarget}>
+        <label htmlFor="target-input"><Icon name="target" size={16} /> Tự ngắt ở</label>
+        <input id="target-input" type="number" inputMode="numeric" min={30} max={80} step={1} value={targetDraft} placeholder="60"
+          onChange={(e) => setTargetDraft(e.target.value)} />
         <span>°C</span>
         <button type="submit" className="btn btn--small" disabled={disabled}>Đặt</button>
-        <button type="button" className="btn btn--small btn--ghost" disabled={disabled || !isNum(live?.target)}
+        <button type="button" className="btn btn--small btn--ghost" disabled={disabled || savedTarget === null}
           onClick={() => send({ cmd: 'set_target', value: null })}>Bỏ</button>
       </form>
 
@@ -210,6 +235,7 @@ const SAFETY_TEXT: Record<string, string> = {
   over_temp: 'quá nhiệt ≥ 85 °C',
   temp_sensor: 'mất cảm biến nhiệt',
   mqtt_lost: 'mất MQTT quá 60 giây',
+  target: 'đã tới nhiệt độ đặt',
 };
 
 // Gộp thẻ Thiết bị + Bảo vệ an toàn + tóm tắt AI thành một thẻ "Tình trạng".
@@ -256,7 +282,7 @@ export function StatusCard({ data, onAsk }: { data: Dashboard; onAsk: () => void
         ))}
       </ul>
       <div className="status-foot">
-        <p>{last ? `Lần tắt an toàn gần nhất: ${last}.` : ''}</p>
+        <p>{last ? `Lần tự ngắt gần nhất: ${last}.` : ''}</p>
         <button type="button" className="btn btn--small btn--glass" onClick={onAsk}><Icon name="sparkle" size={14} /> Hỏi trợ lý AI</button>
       </div>
     </Card>

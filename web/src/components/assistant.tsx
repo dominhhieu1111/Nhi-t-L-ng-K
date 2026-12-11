@@ -43,7 +43,7 @@ export function insightsSummary(data: Dashboard): { tone: 'ok' | 'warn' | 'bad';
     });
   }
   if (typeof live?.heater === 'boolean') {
-    const target = isNum(live.target) ? `, giữ nhiệt ở ${fmt(live.target, 0)} °C` : '';
+    const target = isNum(live.target) ? `, mốc tự ngắt ${fmt(live.target, 0)} °C` : '';
     out.push({ tone: 'ok', text: `PTC đang ${live.heater ? 'BẬT' : 'TẮT'}${target}.` });
   }
   if (device.mode === 'simulation') out.push({ tone: 'warn', text: 'Số liệu đang là MÔ PHỎNG cho tới khi ESP32 gửi mẫu thật.' });

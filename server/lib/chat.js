@@ -177,8 +177,8 @@ export function localReply(intent, ctx) {
       if (typeof live.heater !== 'boolean') {
         return `Thiết bị chưa báo trạng thái PTC${tag}. Bật/tắt PTC ở thẻ "Điều khiển PTC" trên trang Tổng quan (cần thiết bị gửi qua MQTT).`;
       }
-      const target = isNum(live.target) ? ` Đang giữ nhiệt ở ${f(live.target, 0)} °C (trễ 1 °C).` : '';
-      const safety = live.safety ? ` Lần tắt an toàn gần nhất: ${live.safety}.` : '';
+      const target = isNum(live.target) ? ` Sẽ tự ngắt khi nước tới ${f(live.target, 0)} °C.` : '';
+      const safety = live.safety ? ` Lần tự ngắt gần nhất: ${live.safety === 'target' ? 'đã tới nhiệt độ đặt' : live.safety}.` : '';
       return `PTC đang ${live.heater ? 'BẬT' : 'TẮT'}, P = ${f(live.p, 1)} W${tag}.${target}${safety} ` +
         'Bảo vệ tự động: ngắt khi nước ≥ 85 °C, khi mất cảm biến nhiệt, hoặc mất MQTT quá 60 giây.';
     }
@@ -267,7 +267,7 @@ export function localReply(intent, ctx) {
 // Trạng thái relay PTC (chỉ có khi thiết bị gửi qua MQTT).
 function heaterSentence(live) {
   if (typeof live?.heater !== 'boolean') return '';
-  const target = isNum(live.target) ? `, đang giữ nhiệt ở ${f(live.target, 0)} °C` : '';
+  const target = isNum(live.target) ? `, mốc tự ngắt ${f(live.target, 0)} °C` : '';
   return ` PTC đang ${live.heater ? 'BẬT' : 'TẮT'}${target}.`;
 }
 

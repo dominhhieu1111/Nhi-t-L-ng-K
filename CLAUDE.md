@@ -61,8 +61,8 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
   target, error, safety, rssi, ack). `binh_nuoc/status` retain + LWT online/offline.
 - **`binh_nuoc/wifi`** (retain, khi vào broker, sau mỗi lần quét, mỗi 60 s): tên các mạng đã lưu/nạp sẵn + sóng +
   mạng đang dùng. **Không bao giờ gửi mật khẩu.**
-- **Lệnh** `binh_nuoc/control` (JSON, có `id`, `ts`; lệch > 30 s thì bỏ): `on`, `off`, `set_target` (30–80 °C, null
-  = bỏ), `cal_empty`, `cal_full`, `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
+- **Lệnh** `binh_nuoc/control` (JSON, có `id`, `ts`; lệch > 30 s thì bỏ): `on`, `off`, `set_target` (mốc tự ngắt 30–80 °C, lưu flash, null
+  = bỏ; ngắt sớm theo quán tính nhiệt tự học để không vượt mốc, tắt hẳn chứ không giữ nhiệt), `cal_empty`, `cal_full`, `wifi_scan`, `wifi_connect` (`value` = tên mạng đã lưu; chờ 1,5 s rồi chuyển, không
   vào được thì quay về mạng mạnh nhất). Thiết bị trả `ack` trong bản tin data kế tiếp.
 - **An toàn:** nước ≥ 85 °C tắt PTC, chỉ bật lại khi < 80 °C; mất DS18B20 thì khoá PTC; mất MQTT > 60 s thì tắt;
   relay tắt mà còn dòng > 0,1 A → `relay_stuck`, bật mà < 50 mA → `no_current`; khởi động PTC luôn tắt.
@@ -72,6 +72,9 @@ GND chung bắt buộc: V− nguồn tổ ong = GND ESP32 (thiếu thì INA219 b
 - **Màn:** không màn chào; vẽ từng khối vào bộ đệm rồi đẩy ra (chống nháy); chờ 300 ms trước khi khởi tạo màn và
   khởi tạo lại màn ở 0,4 s / 1,5 s / 3 s sau mỗi lần relay đổi trạng thái (chống trắng màn do nhiễu nguồn). Báo lỗi "Mat DS18B20
   (GPIO7)", ô "c do … J/kgK" (chỉ firmware độc lập tính được trên máy).
+- **RCWL-9610A:** mỗi lượt 3 lần đo lấy trung vị (cần 2 mẫu hợp lệ, hoặc 1 mẫu lệch số cũ ≤ 3 cm); mất tiếng vọng
+  < 5 s thì giữ số cũ. Không phát TRIG khi ECHO còn mức cao. Mỗi 10 s in `[RCWL9610] 10s: ping ok khong_len mat_vong
+  ket_cao sai -> <chẩn đoán>` khi có lỗi.
 - **Log** ra UART0 (cổng UART/COM) qua `LOG_PORT`, kể cả khi bật "USB CDC On Boot". Serial **115200**.
 
 **Arduino:** board `ESP32S3 Dev Module` (gói esp32 3.3.x), PSRAM **`OPI PSRAM`** (QSPI báo lỗi `quad_psram`), USB CDC On Boot `Disabled`
@@ -102,7 +105,7 @@ Cần `secrets.h` thật mới biên dịch được (thiếu thì `#error "Chua
 
 ## Web/app (`web/src/`)
 
-4 trang (`layout.tsx`): **Tổng quan** (chỉ số, mô hình 3D, `ControlCard` bật/tắt PTC + giữ nhiệt + hiệu chuẩn,
+4 trang (`layout.tsx`): **Tổng quan** (chỉ số, mô hình 3D, `ControlCard` bật/tắt PTC + mốc tự ngắt + hiệu chuẩn,
 `StatusCard`, `WifiCard` chọn mạng cho ESP32), **Thí nghiệm** (`run.tsx`: ô nhập khối lượng nước, khung thời gian,
 bảng mốc, CSV; biểu đồ; `EnergyCard` c đo), **Mực nước**, **Phân tích AI**. Trợ lý AI: `assistant.tsx` (hiện
 markdown đậm/mã). Giao diện đã lược bớt chữ thừa — giữ gọn khi sửa. Service worker cache tĩnh, không cache `/api`.

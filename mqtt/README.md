@@ -89,7 +89,7 @@
 - Firmware mặc định `HEATER_ACTIVE_HIGH 0`, đúng cho module relay kích mức **thấp** (đa số module 5 V có optocoupler). Lúc này GPIO5 chạy **open-drain**: BẬT = kéo xuống 0 V, TẮT = thả nổi. Nếu module có jumper H/L và bạn đặt ở **H**, đổi thành `1`.
 - Firmware tự đối chiếu dòng INA219 với trạng thái relay: TẮT mà còn > 0,1 A thì báo `relay_stuck`; BẬT mà < 50 mA thì báo `no_current` (Serial `[RELAY]`, dải đỏ `LOI` trên màn TFT, web).
 - **Bẫy 3,3 V:** module relay 5 V kích mức thấp, cấp VCC = 5 V, có thể **không nhả** khi ESP32 xuất mức cao 3,3 V. Cách xử lý, chọn một: rút jumper JD-VCC và cấp VCC = 3V3 như bảng trên; hoặc gạt jumper sang H (và đặt `HEATER_ACTIVE_HIGH 1`); hoặc dùng module relay 3,3 V.
-- Tiếp điểm relay thông dụng ghi 10 A / 30 VDC, dư cho PTC 12 V khoảng 3 A. Relay cơ bền khoảng 100.000 lần đóng ngắt, đủ cho bật/tắt bằng tay và chế độ giữ nhiệt có trễ 1 °C. Không dùng PWM qua relay.
+- Tiếp điểm relay thông dụng ghi 10 A / 30 VDC, dư cho PTC 12 V khoảng 3 A. Relay cơ bền khoảng 100.000 lần đóng ngắt, đủ cho bật/tắt bằng tay. Không dùng PWM qua relay.
 
 **Thay relay bằng MOSFET (tuỳ chọn):** MOSFET kênh N logic-level (AO3400A, IRLB8721, module D4184) mắc phía âm: PTC (−) → Drain, Source → LM2596 OUT−, GPIO5 → 100 Ω → Gate, 10 kΩ từ Gate xuống Source. Đặt `HEATER_ACTIVE_HIGH 1`. **Không dùng IRLZ44N, IRF520** vì chúng không mở hết ở 3,3 V.
 
@@ -188,7 +188,7 @@ Thiết bị publish (QoS 0, retain) khi vào broker, sau mỗi lần quét và 
 - `id` và `ts` là tuỳ chọn (server luôn gửi kèm). Thiết bị bỏ lệnh có `ts` lệch quá 30 s.
 - `cmd` lạ hoặc JSON sai thì bị bỏ qua và ghi log.
 - `on` bị từ chối khi nước ≥ 80 °C hoặc khi không đọc được DS18B20.
-- `set_target` (30–80 °C) bật chế độ giữ nhiệt có trễ 1 °C trong lúc PTC được phép bật.
+- `set_target` (30–80 °C) đặt mốc tự ngắt, lưu vào flash. Gần tới mốc, thiết bị ngắt PTC **sớm hơn** một đoạn (tốc độ tăng × quán tính nhiệt tự học) để nước không nóng quá mốc, rồi tắt hẳn (`safety: "target"`), không tự đun lại. `value: null` = bỏ mốc. Nước đã tới mốc thì `on` bị từ chối với `at_target`.
 - `cal_empty`: bình **rỗng**, lưu khoảng cách cảm biến → đáy. `cal_full`: đã đổ **đúng 1,5 L**, lưu chiều cao cột nước ứng với 100 %. Lưu vào flash, mất điện không mất. Bấm trên web ở thẻ Điều khiển → "Hiệu chuẩn mực nước". Từ chối với `no_level` (RCWL-9610A chưa đo được) hoặc `too_low` (cột nước < 2 cm).
 - `wifi_scan`: quét lại sóng Wi-Fi rồi gửi lại danh sách. `wifi_connect`: chuyển sang một mạng **đã lưu** (bằng Wi-Fi cài đặt hoặc nạp sẵn trong `secrets.h`); lệnh chỉ mang tên mạng, mật khẩu nằm sẵn trên thiết bị. Thiết bị chờ 1,5 s để kịp gửi xác nhận, rồi thử mạng đó trước; không vào được thì quay về mạng mạnh nhất đã biết. Tên mạng lạ thì bỏ qua. Bấm trên web/app ở thẻ **Kết nối mạng**.
 - Khi mực nước đổi ≥ 0,5 %, thiết bị gửi bản tin ngay (tối đa 2 bản tin/giây) thay vì đợi nhịp 2 giây, nên web thấy nước dâng gần như tức thời.
@@ -262,6 +262,7 @@ Chạy thử không cần phần cứng: `npm run local-broker` và `npm run fak
 | 9 | Quá nhiệt | Đặt `TEMP_CUTOFF_C` thấp (ví dụ 35) để thử | PTC tắt ngay, web hiện "Quá nhiệt", lệnh `on` bị từ chối khi ≥ 80 °C |
 | 10 | Mất DS18B20 | Rút dây DQ | `temperature_c: null`, `error: temp_sensor`, PTC tắt sau 3 lần đọc lỗi |
 | 11 | Lệnh rác | Publish `{"cmd":"xyz"}` và `abc` lên `binh_nuoc/control` bằng MQTTX | Serial ghi "Bo qua", PTC không đổi |
+| 12 | RCWL-9610A mất sóng | Xem dòng `[RCWL9610] 10s: ping=… ok=…` in kèm `STAT` | `khong_len` nhiều: lỗi điện (VCC 3,3 V, GND chung, dây TRIG/ECHO). `mat_vong` nhiều: cảm biến không thấy mặt nước. `ket_cao` nhiều: rút nguồn cảm biến. Mất < 5 s thì giữ số cũ, chưa báo mất sóng |
 
 ## 7. Các chỗ cần điền (`TODO:`)
 

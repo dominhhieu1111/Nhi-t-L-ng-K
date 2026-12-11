@@ -88,7 +88,7 @@
 #define TOPIC_STATUS "binh_nuoc/status"
 #define TOPIC_WIFI "binh_nuoc/wifi"  // danh sách Wi-Fi đã biết (chỉ tên mạng, retain) cho mục Kết nối mạng
 #define WIFI_INFO_INTERVAL_MS 60000
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 #define MQTT_KEEPALIVE_S 30
 #define MQTT_SOCKET_TIMEOUT_S 10
 #define MQTT_BUFFER_SIZE 1024  // JSON telemetry ~400 byte > mặc định 256 của PubSubClient
@@ -104,6 +104,9 @@
 #define DS18B20_CONVERSION_MS 800  // 12 bit cần 750 ms
 #define US_PING_INTERVAL_MS 70     // cảm biến siêu âm cần chu kỳ >= 60 ms
 #define US_ECHO_TIMEOUT_US 25000   // 25 ms ≈ 4,3 m
+#define US_ECHO_STUCK_US 300000    // ECHO cao liên tục > 300 ms: coi là kẹt (bản clone giữ tới ~200 ms khi mất vọng)
+#define US_LOST_HOLD_MS 5000       // mất tiếng vọng < 5 s: giữ số đo cũ, chưa báo mất sóng
+#define US_JUMP_MAX_CM 3.0f        // lượt chỉ có 1 mẫu hợp lệ: nhận nếu lệch số cũ <= 3 cm
 #define WIFI_CONNECT_TIMEOUT_MS 15000
 #define WIFI_BACKOFF_MIN_MS 1000
 #define MQTT_BACKOFF_MIN_MS 2000
@@ -124,7 +127,19 @@
 #define MQTT_LOST_HEATER_OFF_MS 60000
 #define TARGET_MIN_C 30.0f
 #define TARGET_MAX_C 80.0f
-#define TARGET_HYSTERESIS_C 1.0f
+// Tự ngắt ở nhiệt độ đặt: tắt PTC rồi nước còn nóng thêm (nhiệt còn trong PTC, đầu dò đọc trễ) một đoạn
+// xấp xỉ "tốc độ tăng × quán tính". Vì vậy ngắt SỚM hơn đúng đoạn đó để đỉnh nhiệt độ không vượt mốc.
+// Quán tính tự học lại sau mỗi lần ngắt và lưu vào flash.
+#define TARGET_COAST_DEFAULT_S 90.0f
+#define TARGET_COAST_MIN_S 10.0f
+#define TARGET_COAST_MAX_S 300.0f
+#define TARGET_LEAD_MIN_C 0.3f        // luôn ngắt sớm ít nhất 0,3 °C
+#define TARGET_LEAD_MAX_C 3.0f        // và không sớm quá 3 °C
+#define TREND_STEP_MS 5000            // đo tốc độ tăng nhiệt trên 12 bước × 5 s = 1 phút
+#define TREND_POINTS 13
+#define LEARN_MIN_SLOPE 0.0017f       // °C/s (0,1 °C/phút): chậm hơn thì không học quán tính
+#define LEARN_QUIET_MS 90000          // 90 s không lập đỉnh mới → nước hết nóng thêm
+#define LEARN_MAX_MS 600000
 // Đối chiếu dòng INA219 với trạng thái relay (INA219 nằm trên đường cấp cho PTC).
 #define RELAY_CHECK_DELAY_MS 1500  // chờ tiếp điểm đóng/nhả và số đo ổn định
 #define RELAY_OFF_MAX_A 0.10f      // PTC TẮT mà dòng > 0,1 A → relay không nhả / dính / đấu NC
@@ -215,6 +230,14 @@ static bool dsFound = false, dsConverting = false;
 static uint32_t dsConvStartMs = 0, dsLastRetryMs = 0;
 static float temperatureC = NAN;
 static uint8_t tempFailCount = TEMP_FAULT_READS;  // coi như lỗi cho tới lần đọc hợp lệ đầu tiên
+// Nhiệt độ dùng để tự ngắt: trung vị 5 lần đọc, một số đọc nhảy bậy không làm ngắt nhầm.
+static float tempRecent[5];
+static uint8_t tempRecentCount = 0, tempRecentPos = 0;
+static float ctrlTempC = NAN;
+static float trend[TREND_POINTS];  // ctrlTempC mỗi 5 s, cũ → mới
+static uint8_t trendCount = 0;
+static uint32_t trendAtMs = 0;
+static float tempSlope = 0;        // tốc độ tăng nhiệt, °C/s
 
 // --- RCWL-9610A (đo độ rộng xung ECHO bằng ngắt) ---
 static volatile uint32_t echoRiseUs = 0, echoWidthUs = 0;
@@ -227,7 +250,10 @@ static float distanceCm = NAN, levelPct = NAN, levelCm = NAN;
 static float sensorToBottomCm = SENSOR_TO_BOTTOM_CM, tankHeightCm = TANK_HEIGHT_CM;
 static float lastSentLevelPct = NAN;
 static Preferences tankPrefs;
-static uint8_t levelFailCount = 0;
+static bool usLost = false;        // đã báo mất sóng (số đo đang là NAN)
+static uint32_t usLastGoodMs = 0;  // lần cuối đo được
+// Đếm trong mỗi chu kỳ STAT (10 s) để chẩn đoán vì sao mất sóng; in kèm dòng STAT.
+static uint16_t usStatPing = 0, usStatOk = 0, usStatNoRise = 0, usStatNoEcho = 0, usStatStuck = 0, usStatBad = 0;
 
 // --- Màn TFT ---
 static bool tftOk = false;
@@ -237,8 +263,12 @@ static uint32_t lastDisplayMs = 0;
 // --- PTC & điều khiển ---
 static bool heaterOn = false;       // trạng thái chân ra thực tế
 static bool heaterEnabled = false;  // người dùng muốn bật (lệnh "on")
-static float targetC = NAN;         // nhiệt độ mục tiêu (NAN = không điều nhiệt)
+static float targetC = NAN;         // nhiệt độ tự ngắt (NAN = không đặt)
 static char safetyReason[20] = "";
+static float coastS = TARGET_COAST_DEFAULT_S;  // quán tính nhiệt đã học, giây
+static bool learning = false;                  // đang theo dõi đỉnh sau khi tự ngắt
+static uint32_t cutAtMs = 0, peakAtMs = 0;
+static float cutTempC = NAN, cutSlope = 0, peakTempC = NAN;
 static uint32_t heaterChangedMs = 0;
 // Relay đổi trạng thái → khởi tạo lại màn nhiều lần: lúc TẮT PTC, ngắt dòng DC 1–3 A tạo nhiễu
 // kéo dài/đến trễ, một lần ở 0,4 s không đủ (màn trắng tới lần BẬT kế tiếp).
@@ -353,18 +383,56 @@ static void enforceSafety(uint32_t now) {
   }
 }
 
-// Quyết định chân ra từ ý định người dùng + nhiệt độ mục tiêu (có trễ 1 °C).
+// Phải ngắt sớm bao nhiêu độ để nước không nóng quá mốc.
+static float targetLeadC() {
+  return constrain(fmaxf(tempSlope, 0.0f) * coastS, TARGET_LEAD_MIN_C, TARGET_LEAD_MAX_C);
+}
+
+static bool targetReached() {
+  return isValidNumber(targetC) && isValidNumber(ctrlTempC) && ctrlTempC >= targetC - targetLeadC();
+}
+
+// Quyết định chân ra từ ý định người dùng + nhiệt độ đặt. Tới mốc thì ngắt HẲN, không tự đốt lại:
+// muốn đun tiếp phải bấm Bật PTC (mỗi lần đốt lại là một lần đo mới trên web, sẽ xoá mốc T0).
 static void controlHeater() {
   if (!heaterEnabled || tempFault()) {
     applyHeater(false);
     return;
   }
-  if (!isValidNumber(targetC)) {
-    applyHeater(true);
+  if (targetReached()) {
+    LOGI("PTC", "Tu ngat o %.2f C (dat %.1f C, tang %.2f C/phut, ngat som %.2f C)", ctrlTempC, targetC, tempSlope * 60.0f, targetLeadC());
+    learning = heaterOn && tempSlope >= LEARN_MIN_SLOPE;
+    cutTempC = peakTempC = ctrlTempC;
+    cutSlope = tempSlope;
+    cutAtMs = peakAtMs = millis();
+    heaterEnabled = false;
+    copyText(safetyReason, sizeof(safetyReason), "target");
+    applyHeater(false);
+    publishNow = true;
     return;
   }
-  if (heaterOn && temperatureC >= targetC) applyHeater(false);
-  else if (!heaterOn && temperatureC <= targetC - TARGET_HYSTERESIS_C) applyHeater(true);
+  applyHeater(true);
+}
+
+// Sau khi tự ngắt: xem nước còn nóng thêm bao nhiêu để lần sau ngắt cho đúng.
+static void serviceTargetLearning(uint32_t now) {
+  if (!learning) return;
+  if (heaterOn || tempFault()) {  // đun lại giữa chừng hoặc mất cảm biến: bỏ lần học này
+    learning = false;
+    return;
+  }
+  if (ctrlTempC > peakTempC) {
+    peakTempC = ctrlTempC;
+    peakAtMs = now;
+  }
+  if (now - peakAtMs < LEARN_QUIET_MS && now - cutAtMs < LEARN_MAX_MS) return;
+  learning = false;
+  const float measured = (peakTempC - cutTempC) / cutSlope;
+  // Nóng thêm nhiều hơn dự tính: tăng ngay (kẻo lần sau lại vượt). Ít hơn: giảm từ từ.
+  const float next = measured > coastS ? measured * 1.1f : coastS * 0.7f + measured * 0.3f;
+  coastS = constrain(next, TARGET_COAST_MIN_S, TARGET_COAST_MAX_S);
+  tankPrefs.putFloat("coast", coastS);
+  LOGI("PTC", "Sau khi ngat nuoc nong them %.2f C, dinh %.2f C; quan tinh moi %.0f s", peakTempC - cutTempC, peakTempC, coastS);
 }
 
 // ============================================================================
@@ -412,6 +480,46 @@ static void serviceIna219(uint32_t now) {
   sumI += i;
   sumP += p;
   sumCount++;
+}
+
+// Cập nhật nhiệt độ trung vị và tốc độ tăng (hồi quy đường thẳng trên 1 phút gần nhất).
+static void pushTemperature(float c, uint32_t now) {
+  tempRecent[tempRecentPos] = c;
+  tempRecentPos = (tempRecentPos + 1) % 5;
+  if (tempRecentCount < 5) tempRecentCount++;
+  float s[5];
+  for (uint8_t k = 0; k < tempRecentCount; k++) {
+    uint8_t j = k;
+    while (j > 0 && s[j - 1] > tempRecent[k]) {
+      s[j] = s[j - 1];
+      j--;
+    }
+    s[j] = tempRecent[k];
+  }
+  ctrlTempC = s[tempRecentCount / 2];
+
+  if (trendCount > 0 && now - trendAtMs < TREND_STEP_MS) return;
+  trendAtMs = now;
+  if (trendCount == TREND_POINTS) memmove(trend, trend + 1, sizeof(float) * (TREND_POINTS - 1));
+  else trendCount++;
+  trend[trendCount - 1] = ctrlTempC;
+  if (trendCount < 4) {
+    tempSlope = 0;
+    return;
+  }
+  const float mid = (trendCount - 1) / 2.0f;
+  float num = 0, den = 0;
+  for (uint8_t k = 0; k < trendCount; k++) {
+    num += (k - mid) * trend[k];
+    den += (k - mid) * (k - mid);
+  }
+  tempSlope = num / den / (TREND_STEP_MS / 1000.0f);
+}
+
+static void resetTemperature() {
+  tempRecentCount = tempRecentPos = trendCount = 0;
+  ctrlTempC = NAN;
+  tempSlope = 0;
 }
 
 // DS18B20 chạy bất đồng bộ: gửi lệnh chuyển đổi, 800 ms sau mới đọc.
@@ -465,12 +573,16 @@ static void serviceDs18b20(uint32_t now) {
   if (valid) {
     temperatureC = c;
     tempFailCount = 0;
+    pushTemperature(c, now);
     return;
   }
   temperatureC = NAN;  // không gửi giá trị rác
   if (tempFailCount < 255) tempFailCount++;
   LOGI("DS18B20", "Doc loi (%.2f), lan %u", c, tempFailCount);
-  if (tempFailCount >= TEMP_FAULT_READS) dsFound = false;  // dò lại cảm biến
+  if (tempFailCount >= TEMP_FAULT_READS) {
+    dsFound = false;  // dò lại cảm biến
+    resetTemperature();
+  }
 }
 
 void IRAM_ATTR onEchoChange() {
@@ -487,25 +599,45 @@ static float median3(float a, float b, float c) {
   return fmaxf(fminf(a, b), fminf(fmaxf(a, b), c));
 }
 
-// Kết thúc 1 lượt 3 lần đo: lấy trung vị (cần >= 2 mẫu hợp lệ).
+// Đoán nguyên nhân mất sóng từ số đếm của chu kỳ hiện tại (lỗi nào nhiều nhất).
+static const char *usDiagnosis() {
+  const uint16_t worst = max(max(usStatNoRise, usStatNoEcho), max(usStatStuck, usStatBad));
+  if (worst == 0) return "chua du so lieu";
+  if (worst == usStatNoRise)
+    return "ECHO khong len muc cao (loi dien): do VCC-GND tai RCWL-9610A phai ~3,3V, GND chung GND ESP32, "
+           "TRIG vao GPIO13, ECHO noi thang GPIO12 (khong lap nguoc)";
+  if (worst == usStatStuck) return "ECHO ket muc cao: rut nguon RCWL-9610A roi cam lai, con loi thi thay cam bien";
+  if (worst == usStatNoEcho)
+    return "Co xung ECHO nhung khong co tieng vong: huong cam bien thang xuong mat nuoc, cach >= 3 cm, khong bi che";
+  return "Tieng vong qua gan (< 2 cm) hoac nhieu: nang cam bien len, tach xa day nguon";
+}
+
+// Kết thúc 1 lượt 3 lần đo: lấy trung vị (cần >= 2 mẫu hợp lệ, hoặc 1 mẫu sát số cũ).
+// Mất tiếng vọng thoáng qua thì giữ số cũ; quá US_LOST_HOLD_MS mới báo mất sóng.
 static void finishUltrasonicRound() {
   float valid[3];
   uint8_t n = 0;
   for (uint8_t k = 0; k < 3; k++) if (isValidNumber(usSamples[k])) valid[n++] = usSamples[k];
   usSampleCount = 0;
 
-  if (n < 2) {
-    if (levelFailCount < 255) levelFailCount++;
-    if (levelFailCount == 3) {
+  const uint32_t nowMs = millis();
+  float d = NAN;
+  if (n == 3) d = median3(valid[0], valid[1], valid[2]);
+  else if (n == 2) d = (valid[0] + valid[1]) / 2.0f;
+  else if (n == 1 && isValidNumber(distanceCm) && fabsf(valid[0] - distanceCm) <= US_JUMP_MAX_CM) d = valid[0];
+
+  if (!isValidNumber(d)) {
+    if (!usLost && nowMs - usLastGoodMs >= US_LOST_HOLD_MS) {
+      usLost = true;
       distanceCm = levelPct = levelCm = NAN;
-      LOGI("RCWL9610", "Khong co tieng vong%s: kiem tra VCC 3V3, GND, TRIG GPIO13, ECHO noi thang GPIO12",
-           digitalRead(PIN_US_ECHO) ? " (ECHO dang treo muc CAO)" : "");
+      LOGI("RCWL9610", "Mat song: %s", usDiagnosis());
     }
     return;
   }
-  if (levelFailCount >= 3) LOGI("RCWL9610", "Do lai duoc");
-  levelFailCount = 0;
-  distanceCm = n == 3 ? median3(valid[0], valid[1], valid[2]) : (valid[0] + valid[1]) / 2.0f;
+  if (usLost) LOGI("RCWL9610", "Do lai duoc: d=%.1fcm", d);
+  usLost = false;
+  usLastGoodMs = nowMs;
+  distanceCm = d;
   levelCm = constrain(sensorToBottomCm - distanceCm, 0.0f, sensorToBottomCm);
   levelPct = constrain(levelCm / tankHeightCm * 100.0f, 0.0f, 100.0f);
   // Đang đổ/rút nước: gửi ngay thay vì đợi nhịp 2 s.
@@ -522,10 +654,18 @@ static void serviceUltrasonic(uint32_t now) {
     bool done = false;
     if (echoReady) {
       const uint32_t width = echoWidthUs;
-      if (width >= 116 && width <= US_ECHO_TIMEOUT_US) sample = width * SOUND_SPEED_CM_PER_US / 2.0f;  // >= 2 cm
+      if (width >= 116 && width <= US_ECHO_TIMEOUT_US) {
+        sample = width * SOUND_SPEED_CM_PER_US / 2.0f;  // >= 2 cm
+        usStatOk++;
+      } else {
+        usStatBad++;
+      }
       done = true;
     } else if (micros() - usPingStartUs > US_ECHO_TIMEOUT_US + 2000) {
-      done = true;  // timeout: không có tiếng vọng
+      // Timeout. ECHO có lên mà không xuống: không có tiếng vọng. ECHO không hề lên: lỗi dây/nguồn.
+      if (echoRiseUs != 0) usStatNoEcho++;
+      else usStatNoRise++;
+      done = true;
     }
     if (!done) return;
     usWaiting = false;
@@ -535,6 +675,17 @@ static void serviceUltrasonic(uint32_t now) {
   }
   if (now - usLastPingMs < US_PING_INTERVAL_MS) return;
   usLastPingMs = now;
+  usStatPing++;
+  if (digitalRead(PIN_US_ECHO)) {
+    // ECHO còn ở mức cao từ lần trước: cảm biến sẽ bỏ qua TRIG, tính là 1 mẫu hỏng rồi chờ lần sau.
+    // Cao chưa lâu: module đang chờ tiếng vọng không về. Cao quá US_ECHO_STUCK_US: ECHO bị kẹt.
+    const uint32_t rise = echoRiseUs;
+    if (rise != 0 && micros() - rise < US_ECHO_STUCK_US) usStatNoEcho++;
+    else usStatStuck++;
+    usSamples[usSampleCount++] = NAN;
+    if (usSampleCount >= 3) finishUltrasonicRound();
+    return;
+  }
   echoReady = false;
   echoRiseUs = 0;
   digitalWrite(PIN_US_TRIG, HIGH);
@@ -639,7 +790,7 @@ void updateDisplay() {
 }
 
 // Bật PTC theo yêu cầu (lệnh MQTT hoặc giữ tay trên màn). Trả nullptr nếu bật được,
-// ngược lại là mã lý do từ chối ("temp_sensor", "too_hot") dùng làm ack.
+// ngược lại là mã lý do từ chối ("temp_sensor", "too_hot", "at_target") dùng làm ack.
 static const char *enableHeater(const char *tag) {
   if (tempFault()) {
     LOGI(tag, "Tu choi bat: chua doc duoc DS18B20");
@@ -648,6 +799,10 @@ static const char *enableHeater(const char *tag) {
   if (temperatureC >= TEMP_RESUME_MAX_C) {
     LOGI(tag, "Tu choi bat: nuoc %.1f C >= %.0f C", temperatureC, TEMP_RESUME_MAX_C);
     return "too_hot";
+  }
+  if (targetReached()) {
+    LOGI(tag, "Tu choi bat: nuoc %.1f C da toi moc dat %.1f C", temperatureC, targetC);
+    return "at_target";
   }
   heaterEnabled = true;
   safetyReason[0] = '\0';
@@ -685,7 +840,7 @@ void serviceTouch(uint32_t now) {
       tftUiNotice("Da TAT PTC");
     } else {
       const char *why = enableHeater("TOUCH");
-      tftUiNotice(why == nullptr ? "Da BAT PTC" : strcmp(why, "too_hot") == 0 ? "Khong bat: nuoc qua nong" : "Khong bat: mat DS18B20", 2500);
+      tftUiNotice(why == nullptr ? "Da BAT PTC" : strcmp(why, "too_hot") == 0 ? "Khong bat: nuoc qua nong" : strcmp(why, "at_target") == 0 ? "Khong bat: da toi moc dat" : "Khong bat: mat DS18B20", 2500);
     }
     if (t.ev == TOUCH_LONG) {
       controlHeater();
@@ -768,11 +923,13 @@ void handleCommand(const char *json, size_t len) {
     JsonVariantConst value = doc["value"];
     if (value.isNull()) {
       targetC = NAN;
-      LOGI("CMD", "Bo nhiet do muc tieu");
+      tankPrefs.remove("target");
+      LOGI("CMD", "Bo nhiet do tu ngat");
       setAck(id, true, nullptr);
     } else if ((value.is<float>() || value.is<int>()) && value.as<float>() >= TARGET_MIN_C && value.as<float>() <= TARGET_MAX_C) {
       targetC = value.as<float>();
-      LOGI("CMD", "Nhiet do muc tieu %.1f C", targetC);
+      tankPrefs.putFloat("target", targetC);  // nhớ qua lần khởi động lại, kẻo bật lại thì đun không có mốc
+      LOGI("CMD", "Tu ngat o %.1f C", targetC);
       setAck(id, true, nullptr);
     } else {
       LOGI("CMD", "Tu choi set_target: value phai trong [%.0f, %.0f]", TARGET_MIN_C, TARGET_MAX_C);
@@ -1182,6 +1339,10 @@ void setup() {
   tankPrefs.begin("tank", false);
   sensorToBottomCm = tankPrefs.getFloat("empty", SENSOR_TO_BOTTOM_CM);
   tankHeightCm = tankPrefs.getFloat("full", TANK_HEIGHT_CM);
+  coastS = constrain(tankPrefs.getFloat("coast", TARGET_COAST_DEFAULT_S), TARGET_COAST_MIN_S, TARGET_COAST_MAX_S);
+  targetC = tankPrefs.getFloat("target", NAN);
+  if (!(targetC >= TARGET_MIN_C && targetC <= TARGET_MAX_C)) targetC = NAN;
+  if (isValidNumber(targetC)) LOGI("PTC", "Tu ngat o %.1f C (dat tu truoc)", targetC);
   if (tankHeightCm < MIN_TANK_HEIGHT_CM) tankHeightCm = TANK_HEIGHT_CM;
   LOGI("BINH", "Cam bien -> day %.1f cm, cot nuoc 100%% = %.1f cm", sensorToBottomCm, tankHeightCm);
 
@@ -1227,6 +1388,7 @@ void loop() {
   readSensors();
   enforceSafety(now);
   controlHeater();
+  serviceTargetLearning(now);
   checkRelay(now);
 
   if (tftOk && tftRecoverStep < TFT_RECOVER_STEPS && now - heaterChangedMs >= TFT_RECOVER_AT_MS[tftRecoverStep]) {
@@ -1255,6 +1417,11 @@ void loop() {
     LOGI("STAT", "U=%.2fV I=%.3fA P=%.2fW T=%.2fC d=%.1fcm muc=%.0f%% PTC=%s wifi=%d mqtt=%d heap=%u",
          voltageV, currentA, powerW, temperatureC, distanceCm, levelPct, heaterOn ? "BAT" : "TAT",
          (int)g_wifiUp.load(), (int)g_mqttUp.load(), (unsigned)ESP.getFreeHeap());
+    if (usStatOk < usStatPing) {
+      LOGI("RCWL9610", "10s: ping=%u ok=%u khong_len=%u mat_vong=%u ket_cao=%u sai=%u -> %s", usStatPing, usStatOk,
+           usStatNoRise, usStatNoEcho, usStatStuck, usStatBad, usStatOk * 2 >= usStatPing ? "van do duoc (chap chon)" : usDiagnosis());
+    }
+    usStatPing = usStatOk = usStatNoRise = usStatNoEcho = usStatStuck = usStatBad = 0;
   }
   delay(1);  // nhường CPU cho idle task (watchdog)
 }

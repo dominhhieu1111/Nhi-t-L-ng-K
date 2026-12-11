@@ -258,7 +258,7 @@ static void drawTempCard(const TftData &d) {
   if (!isnan(d.t0C) && !isnan(d.tempC)) {
     snprintf(line, sizeof(line), "T0 %.1f   dT %+.1f", d.t0C, d.tempC - d.t0C);
   } else if (!isnan(d.targetC)) {
-    snprintf(line, sizeof(line), "Giu nhiet %.0f C", d.targetC);
+    snprintf(line, sizeof(line), "Tu ngat %.0f C", d.targetC);
   } else {
     line[0] = '\0';
   }
@@ -354,7 +354,7 @@ static void drawFooter(const TftData &d) {
     snprintf(buf, sizeof(buf), "%.2f kJ", d.qElecJ / 1000.0f);
     textRight(g, right, 30, buf, &FreeSansBold12pt7b, C_PEACH);
   } else if (!isnan(d.targetC)) {
-    text(g, mx, 26, "Giu nhiet", &FreeSans9pt7b, C_MUTED);
+    text(g, mx, 26, "Tu ngat", &FreeSans9pt7b, C_MUTED);
     snprintf(buf, sizeof(buf), "%.0f C", d.targetC);
     textRight(g, right, 30, buf, &FreeSansBold12pt7b, C_PEACH);
   }
