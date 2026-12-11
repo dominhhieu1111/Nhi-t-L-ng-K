@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Theo dõi và điều khiển bình nhiệt lượng kế thông minh qua MQTT: nhiệt độ, công suất, mức nước, bật/tắt PTC." />
+    <title>Bình nhiệt lượng kế · MQTT</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#readouts">Bỏ qua tới số liệu</a>
+    <header class="top">
+      <div>
+        <h1>Bình nhiệt lượng kế thông minh</h1>
+        <p id="updated" class="muted">Chưa có số liệu</p>
+      </div>
+      <ul class="pills" aria-label="Trạng thái kết nối" aria-live="polite">
+        <li id="pillSocket" class="pill" data-tone="wait"><i aria-hidden="true"></i><span>Server: đang kết nối…</span></li>
+        <li id="pillBroker" class="pill" data-tone="wait"><i aria-hidden="true"></i><span>Broker: chưa rõ</span></li>
+        <li id="pillDevice" class="pill" data-tone="wait"><i aria-hidden="true"></i><span>Thiết bị: chưa rõ</span></li>
+      </ul>
+    </header>
+
+    <main class="layout">
+      <section class="card card--dark scene-card" aria-labelledby="scene-title">
+        <h2 id="scene-title">Mô hình 3D</h2>
+        <div id="scene" class="scene">
+          <span id="sceneTemp" class="scene-temp">-- °C</span>
+        </div>
+        <p class="hint">Kéo để xoay · cuộn để phóng to · màu nước: xanh (nguội) → hổ phách → cam → đỏ (≥ 85 °C)</p>
+      </section>
+
+      <div class="side">
+        <section id="readouts" class="card" aria-labelledby="readouts-title" tabindex="-1">
+          <h2 id="readouts-title">Số liệu</h2>
+          <p class="big"><span id="temp" class="mono">--</span><small>°C</small></p>
+          <dl class="metrics">
+            <div><dt>Điện áp</dt><dd><span id="voltage" class="mono">--</span> V</dd></div>
+            <div><dt>Dòng điện</dt><dd><span id="current" class="mono">--</span> A</dd></div>
+            <div class="wide">
+              <dt>Công suất</dt>
+              <dd><span id="power" class="mono">--</span> W</dd>
+              <div id="powerGauge" class="bar" role="meter" aria-label="Công suất" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><span id="powerBar"></span></div>
+            </div>
+            <div class="wide">
+              <dt>Mức nước</dt>
+              <dd><span id="level" class="mono">--</span> %</dd>
+              <div id="levelGauge" class="bar bar--water" role="meter" aria-label="Mức nước" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="levelBar"></span></div>
+            </div>
+          </dl>
+          <p id="alerts" class="alerts" role="alert" hidden></p>
+        </section>
+
+        <section class="card" aria-labelledby="control-title">
+          <h2 id="control-title">Điều khiển PTC</h2>
+          <p class="heater-row">Trạng thái: <strong id="heater" data-on="false">--</strong> <span id="target" class="muted"></span></p>
+          <div class="buttons">
+            <button id="btnOn" type="button" class="btn btn--on" disabled>Bật PTC</button>
+            <button id="btnOff" type="button" class="btn btn--off" disabled>Tắt PTC</button>
+          </div>
+          <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+          <p class="note">An toàn trên thiết bị: tự tắt khi nước ≥ 85 °C, khi mất cảm biến nhiệt, hoặc khi mất MQTT quá 60 giây.</p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

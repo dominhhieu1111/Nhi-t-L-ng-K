@@ -1,0 +1,42 @@
+# Render Blueprint: một Web Service Node.js phục vụ cả API lẫn frontend đã build.
+# Render → New → Blueprint → chọn repo này.
+services:
+  - type: web
+    name: binh-nhiet-luong-ke
+    runtime: node
+    plan: free # Free sẽ ngủ sau ~15 phút không có request; xem README mục "Giới hạn gói Free"
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DEVICE_KEY
+        generateValue: true # Render tự sinh; copy giá trị này vào cloud_upload.h
+      - key: SIMULATE
+        value: auto
+      - key: DATA_DIR
+        value: data
+      # MQTT (ESP32 → EMQX Serverless → dashboard). Nhập tay trong Dashboard → Environment.
+      - key: MQTT_URL
+        sync: false # mqtts://<Address của EMQX>:8883
+      - key: MQTT_USERNAME
+        sync: false # user của SERVER trong EMQX (khác user của ESP32)
+      - key: MQTT_PASSWORD
+        sync: false
+      - key: CONTROL_PIN
+        sync: false # mã PIN để bấm Bật/Tắt PTC trên web (nên ≥ 6 ký tự)
+      - key: AI_API_KEY
+        sync: false # Khoá LLM (OpenAI, Groq gsk_…, OpenRouter sk-or-…, Gemini AIza…): tự nhận nhà cung cấp
+      - key: AI_BASE_URL
+        sync: false # Tuỳ chọn: bỏ trống để tự nhận theo khoá
+      - key: AI_MODEL
+        sync: false # Tuỳ chọn: bỏ trống để tự chọn model mà khoá dùng được
+      - key: INGEST_RATE_PER_MIN
+        value: "30"
+      - key: CHAT_RATE_PER_MIN
+        value: "20"

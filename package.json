@@ -1,0 +1,37 @@
+{
+  "name": "binh-nhiet-luong-ke-thong-minh",
+  "version": "1.0.0",
+  "description": "AI Dashboard 3D cho bình nhiệt lượng kế thông minh (ESP32 + INA219 + DS18B20 + HC-SR04)",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch server/index.js",
+    "dev:web": "vite",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "npm run typecheck && vite build",
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mqtt": "^5.16.1"
+  },
+  "devDependencies": {
+    "@fontsource/be-vietnam-pro": "^5.1.0",
+    "@fontsource/ibm-plex-mono": "^5.1.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.169.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "aedes": "^1.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.169.0",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

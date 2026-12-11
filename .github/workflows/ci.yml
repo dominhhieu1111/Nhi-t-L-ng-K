@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Smoke test server
+        run: |
+          PORT=3999 DATA_DIR=$RUNNER_TEMP/data node server/index.js &
+          for i in $(seq 1 20); do curl -fsS http://localhost:3999/api/health && break; sleep 1; done
+          curl -fsS "http://localhost:3999/api/dashboard?minutes=15" > /dev/null
+          curl -fsS http://localhost:3999/ | grep -q '<div id="root">'
+      - name: Firmware header copies are identical
+        run: cmp firmware/cloud_upload.h firmware/test_ina219_esp32/cloud_upload.h
+
+  mqtt-server:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    defaults:
+      run:
+        working-directory: mqtt/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: mqtt/server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Fail-fast khi thiếu biến môi trường
+        run: |
+          if node server.js; then echo "server phải thoát khi thiếu cấu hình"; exit 1; fi

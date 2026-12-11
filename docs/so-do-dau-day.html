@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Sơ đồ đấu dây bình nhiệt lượng kế</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Bố cục: một "tờ bản vẽ" dọc; mỗi cụm mạch một khung riêng, dây nào cũng vẽ trọn từ chân tới chân và có số khớp với bảng dây. */
+:root {
+  --paper: #eef2f5; --sheet: #ffffff; --ink: #17232f; --muted: #566573; --line: #d3dbe3; --accent: #1d5c8f;
+  --warn-bg: #fdf1e3; --warn-ink: #7a4410; --bad-bg: #fbe7e5; --bad-ink: #8c2318; --ok-ink: #1f6b3a;
+  --w-12v: #c62828; --w-5v: #e0463c; --w-3v3: #e8891c; --w-gnd: #1b1b1b; --w-sda: #1e6fd0; --w-scl: #2e9a48;
+  --w-dq: #d4b000; --w-relay: #8a3fc4; --w-trig: #8d5524; --w-echo: #7d8a96;
+  --w-cs: #d6336c; --w-dc: #0f9a96; --w-rst: #6d7f12; --w-mosi: #4553c9; --w-sck: #c06a00;
+  --w-miso: #2b8a5e; --w-tcs: #a6197a; --w-tirq: #5c6b7a;
+  --font-display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0e141a; --sheet: #151d25; --ink: #e2e9f0; --muted: #9aa8b5; --line: #2a3643; --accent: #84b6e2;
+    --warn-bg: #3a2a16; --warn-ink: #f3c98f; --bad-bg: #3d1d1a; --bad-ink: #f4aaa1; --ok-ink: #8fd6a6;
+    --w-12v: #f0574f; --w-5v: #ff7a70; --w-3v3: #f4a347; --w-gnd: #cfd6dd; --w-sda: #5aa2f0; --w-scl: #5cc277;
+    --w-dq: #f0d34a; --w-relay: #b98ae6; --w-trig: #c48a5a; --w-echo: #a3afba;
+    --w-cs: #f06595; --w-dc: #3cc9c4; --w-rst: #a9c23a; --w-mosi: #8a95f0; --w-sck: #f0a03a; --w-miso: #5fd39a; --w-tcs: #e66bc0; --w-tirq: #9fb0c0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0e141a; --sheet: #151d25; --ink: #e2e9f0; --muted: #9aa8b5; --line: #2a3643; --accent: #84b6e2;
+  --warn-bg: #3a2a16; --warn-ink: #f3c98f; --bad-bg: #3d1d1a; --bad-ink: #f4aaa1; --ok-ink: #8fd6a6;
+  --w-12v: #f0574f; --w-5v: #ff7a70; --w-3v3: #f4a347; --w-gnd: #cfd6dd; --w-sda: #5aa2f0; --w-scl: #5cc277;
+  --w-dq: #f0d34a; --w-relay: #b98ae6; --w-trig: #c48a5a; --w-echo: #a3afba;
+  --w-cs: #f06595; --w-dc: #3cc9c4; --w-rst: #a9c23a; --w-mosi: #8a95f0; --w-sck: #f0a03a; --w-miso: #5fd39a; --w-tcs: #e66bc0; --w-tirq: #9fb0c0;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink); font: 15.5px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+}
+.wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: clamp(26px, 4.4vw, 38px); letter-spacing: -.01em; }
+h2 { font-size: 21px; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: .92em; }
+.eyebrow { font: 600 12px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+header.top { display: grid; gap: 12px; }
+.lead { color: var(--muted); }
+.rules { display: flex; flex-wrap: wrap; gap: 8px; }
+.rules span { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: var(--sheet); border: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; }
+.legend div { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 30px; height: 0; border-top: 4px solid; border-radius: 2px; }
+.legend i.thick { border-top-width: 7px; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 22px; display: grid; gap: 14px; min-width: 0; }
+.sheet-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.step { font: 600 13px/1 var(--font-mono); color: var(--sheet); background: var(--ink); padding: 6px 9px; border-radius: 6px; }
+.note { font-size: 14px; color: var(--muted); }
+.callout { font-size: 14px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); }
+.callout.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.callout b { font-weight: 600; }
+.fig { overflow-x: auto; margin: 0 -6px; padding: 0 6px; }
+.fig svg { display: block; width: 100%; min-width: 620px; height: auto; }
+svg text { font-family: var(--font-mono); fill: var(--ink); }
+svg .t-title { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+svg .t-sub { font-size: 11.5px; fill: var(--muted); }
+svg .t-pin { font-size: 12.5px; font-weight: 600; }
+svg .t-chip { font-size: 12.5px; }
+svg .t-res { font-size: 12px; font-weight: 600; }
+svg .box { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.6; }
+svg .chip { fill: var(--paper); stroke: var(--line); stroke-width: 1.2; }
+svg .pin { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.6; }
+svg .dot { fill: var(--ink); }
+svg .wire { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+svg .wire.thick { stroke-width: 6.5; }
+svg .res { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.6; }
+svg .tag circle, svg .tag rect { fill: var(--sheet); stroke-width: 2.4; }
+svg .tag text { font-size: 11.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+svg .nc { stroke: var(--muted); stroke-width: 2; }
+.w-12v { stroke: var(--w-12v); } .w-5v { stroke: var(--w-5v); } .w-3v3 { stroke: var(--w-3v3); } .w-gnd { stroke: var(--w-gnd); }
+.w-sda { stroke: var(--w-sda); } .w-scl { stroke: var(--w-scl); } .w-dq { stroke: var(--w-dq); } .w-relay { stroke: var(--w-relay); }
+.w-trig { stroke: var(--w-trig); } .w-echo { stroke: var(--w-echo); }
+.w-cs { stroke: var(--w-cs); } .w-dc { stroke: var(--w-dc); } .w-rst { stroke: var(--w-rst); } .w-mosi { stroke: var(--w-mosi); } .w-sck { stroke: var(--w-sck); }
+.w-miso { stroke: var(--w-miso); } .w-tcs { stroke: var(--w-tcs); } .w-tirq { stroke: var(--w-tirq); }
+.pinmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pinmap div { padding: 9px 11px; border-radius: 10px; background: var(--paper); display: grid; gap: 2px; }
+.pinmap b { font: 600 14px var(--font-mono); }
+.pinmap span { font-size: 12.5px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font: 600 12px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--paper); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.group td { background: var(--paper); font: 600 13px var(--font-display); color: var(--accent); }
+td.num { font: 600 13px var(--font-mono); white-space: nowrap; }
+td .sw { display: inline-block; width: 22px; height: 0; border-top: 4px solid; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+td .sw.thick { border-top-width: 7px; }
+tr.done td:not(:first-child) { opacity: .5; }
+input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+input[type="checkbox"]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.bar { flex: 1 1 200px; height: 8px; border-radius: 4px; background: var(--paper); overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+button.reset { font: 500 13px var(--font-body); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); cursor: pointer; }
+ol.checks { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+ol.checks li { padding-left: 4px; max-width: 72ch; }
+ol.checks li b { font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14.5px; }
+@media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">ESP32-S3 · INA219 · TFT ILI9341 · DS18B20 · RCWL-9610A · relay · PTC 12 V</span>
+    <h1>Sơ đồ đấu dây bình nhiệt lượng kế</h1>
+    <p class="lead">Mỗi sợi dây được vẽ trọn từ chân này tới chân kia và có một số riêng. Số trên hình khớp với số trong bảng dây ở cuối trang. Đấu theo thứ tự từ bước 0 tới bước 6, đấu xong sợi nào thì đánh dấu sợi đó.</p>
+    <div class="rules">
+      <span>Rút USB và phích nguồn tổ ong trước khi đấu</span>
+      <span>Đấu theo <b>tên chân</b> in trên module, không theo vị trí</span>
+      <span>Mạch PTC không cắm qua breadboard</span>
+    </div>
+    <div class="legend" aria-label="Chú giải màu dây">
+      <div><i class="thick" style="border-color:var(--w-12v)"></i>Mạch PTC 13,5–15 V (dây to ≥ 0,75 mm²)</div>
+      <div><i style="border-color:var(--w-5v)"></i>5 V</div>
+      <div><i style="border-color:var(--w-3v3)"></i>3,3 V</div>
+      <div><i style="border-color:var(--w-gnd)"></i>GND (đen)</div>
+      <div><i style="border-color:var(--w-sda)"></i>SDA</div>
+      <div><i style="border-color:var(--w-scl)"></i>SCL</div>
+      <div><i style="border-color:var(--w-relay)"></i>Relay IN</div>
+      <div><i style="border-color:var(--w-cs)"></i>TFT CS</div>
+      <div><i style="border-color:var(--w-dc)"></i>TFT DC</div>
+      <div><i style="border-color:var(--w-rst)"></i>TFT RESET</div>
+      <div><i style="border-color:var(--w-mosi)"></i>TFT SDI (MOSI)</div>
+      <div><i style="border-color:var(--w-sck)"></i>TFT SCK</div>
+      <div><i style="border-color:var(--w-dq)"></i>DS18B20 DQ</div>
+      <div><i style="border-color:var(--w-trig)"></i>TRIG</div>
+      <div><i style="border-color:var(--w-echo)"></i>ECHO</div>
+    </div>
+  </header>
+
+  <section class="sheet" aria-labelledby="pins-h">
+    <div class="sheet-head"><h2 id="pins-h">Các chân ESP32-S3 được dùng</h2></div>
+    <div class="pinmap">
+      <div><b>3V3</b><span>dây 1 → ray 3,3 V</span></div>
+      <div><b>5V</b><span>N3 vào (nguồn) · dây 3 → ray 5 V</span></div>
+      <div><b>GND</b><span>N4 vào (nguồn) · dây 2 → ray GND</span></div>
+      <div><b>GPIO7</b><span>dây 24 → DS18B20 DQ</span></div>
+      <div><b>GPIO5</b><span>dây 14 → relay IN</span></div>
+      <div><b>GPIO13</b><span>dây 27 → RCWL-9610A TRIG</span></div>
+      <div><b>GPIO12</b><span>dây 28 ← RCWL-9610A ECHO</span></div>
+      <div><b>GPIO17</b><span>dây 17 → INA219 SDA</span></div>
+      <div><b>GPIO18</b><span>dây 18 → INA219 SCL</span></div>
+      <div><b>GPIO42</b><span>dây T3 → TFT CS</span></div>
+      <div><b>GPIO41</b><span>dây T4 → TFT RESET</span></div>
+      <div><b>GPIO40</b><span>dây T5 → TFT DC</span></div>
+      <div><b>GPIO39</b><span>dây T6 → TFT SDI</span></div>
+      <div><b>GPIO47</b><span>dây T7 → TFT SCK</span></div>
+    </div>
+    <p class="note">Trên board ghi là <code>IO5</code>, <code>IO13</code>… thay cho GPIO5, GPIO13. Màn TFT dùng 5 chân ở hàng bên phải board: <code>IO42 IO41 IO40 IO39</code> liền nhau, thêm <code>IO47</code> ở cuối hàng. Không dùng chân nào khác: GPIO0 là nút BOOT, GPIO19/20 là USB, GPIO43/44 là TX/RX nạp code, GPIO26–37 nối flash và PSRAM, GPIO38/48 nối đèn LED RGB trên board, GPIO45/46 là chân cấu hình lúc khởi động, GPIO4, GPIO6 và GPIO14 đã hỏng nên để trống.</p>
+  </section>
+
+  <section class="sheet" aria-labelledby="s0">
+    <div class="sheet-head"><span class="step">BƯỚC 0</span><h2 id="s0">Ray nguồn trên breadboard</h2></div>
+    <p class="note">Cắm ESP32 lên breadboard. Ray <b>+ trên</b> làm 3,3 V, ray <b>+ dưới</b> làm 5 V, cả hai ray <b>−</b> làm GND. Các bước sau lấy nguồn từ các ray này.</p>
+    <div class="fig" id="fig0"></div>
+    <div class="callout">Ray 5 V lấy điện từ chân 5V của ESP32, tức là có điện khi ESP32 được cấp nguồn (bước 1b hoặc cáp USB). Đừng nhầm ray 3,3 V với ray 5 V: dán băng keo ghi chữ lên đầu mỗi ray.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sA">
+    <div class="sheet-head"><span class="step">BƯỚC 1</span><h2 id="sA">Mạch công suất PTC (nguồn tổ ong cấp thẳng)</h2></div>
+    <p class="note">Dòng điện đi một vòng: nguồn tổ ong (cọc V+) → cầu chì 5 A → relay COM → relay NO → INA219 VIN+ → VIN− → PTC → về cọc V− của nguồn tổ ong. Không cần LM2596 hạ áp cho PTC. Relay tắt thì INA219 và PTC đều không có điện, nên U, I, P về 0.</p>
+    <div class="callout"><b>PTC phải là bản 12 V.</b> Đo hai chân PTC bằng đồng hồ (thang Ω, đã tháo khỏi mạch): ra <b>vài Ω tới khoảng 10 Ω</b> là đúng. Ra hàng nghìn Ω là bản 220 V: cấp 15 V chỉ được khoảng 0,005 A, không nóng. PTC tự giảm dòng khi nóng tới ngưỡng (80 °C): I lúc đầu cao rồi tụt dần là bình thường. Ép mặt nhôm PTC sát vào thành/đáy kim loại của bình (có keo tản nhiệt) để nhiệt vào nước, dòng sẽ giữ cao lâu hơn.</div>
+    <div class="callout bad"><b>Nguồn tổ ong 15 V cắm thẳng điện 220 V.</b> Hàng cọc vít của nó có 2 phía: <b>L, N, ⏚</b> là đầu vào 220 V (nối dây phích cắm, ⏚ nối dây tiếp đất nếu có), <b>V+, V−</b> là đầu ra 15 V DC. Mạch trong sơ đồ chỉ nối vào <b>V+ và V−</b>, tuyệt đối không nối vào L, N. Đấu dây 220 V khi đã rút phích, siết chặt, che kín cọc L/N bằng nắp nhựa hoặc băng keo điện, đặt nguồn xa nước. Vặn biến trở <b>V-ADJ</b> về khoảng <b>12 V</b> (không quá 13,5 V) để PTC 12 V không chạy quá định mức. Chỉ dùng nguồn 12–15 V: nguồn 24 V cấp thẳng sẽ làm PTC 12 V chạy gấp 4 lần công suất và sát giới hạn 26 V của INA219.</div>
+    <div class="callout bad"><b>Nên có cầu chì 5 A</b> ngay sau cọc V+ (cầu chì ống có đế hoặc cầu chì dây, vài nghìn đồng). Mạch vẫn chạy nếu thiếu, nhưng nguồn tổ ong 30 A chỉ tự ngắt khi dòng vượt khoảng 30–40 A: chập dây hoặc chạm vỏ bình thì dây nóng đỏ, cháy cách điện trước khi nguồn kịp ngắt.</div>
+    <div class="fig" id="figA"></div>
+    <div class="callout"><b>Cầu đấu V− gom 4 dây:</b> dây 9 từ PTC về, dây 10 sang cọc V− nguồn tổ ong, dây 11 sang ray GND và dây N2 sang LM2596 số 2. Thiếu dây 11 thì INA219 đo sai (U trôi khoảng 1 V khi PTC tắt) và relay chạy chập chờn. Chân <b>NC</b> của relay bỏ trống.</div>
+    <div class="callout bad">Mạch PTC (dây 5 → 10) dùng dây to ≥ 0,75 mm², chỉ bắt vào cọc vít của relay, INA219, domino/cầu đấu hoặc hàn. Không cắm qua breadboard và không dùng dây jumper: lỗ breadboard chịu khoảng 1 A, điện áp rơi trên lỗ cắm làm dòng tụt dần, nhựa nóng chảy. Không nối bất kỳ dây nào của mạch PTC vào chân ESP32.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sN">
+    <div class="sheet-head"><span class="step">BƯỚC 1b</span><h2 id="sN">Nguồn 5 V cho ESP32</h2></div>
+    <p class="note">Nguồn tổ ong ra 13,5–15 V để chạy PTC, không cấp thẳng cho ESP32 được. Muốn chạy không cần máy tính, dùng thêm <b>một module LM2596 thứ hai chỉnh ra 5,0 V</b>, lấy điện thẳng từ cọc V+ / V− của nguồn tổ ong và cấp vào chân <b>5V</b> của ESP32. Mạch 5 V tốn dưới 1 A (ESP32 phát Wi-Fi khoảng 0,5 A lúc cao điểm, cuộn relay khoảng 70 mA, đèn nền màn TFT khoảng 80 mA), nên LM2596 dư sức.</p>
+    <div class="fig" id="figN1"></div>
+    <div class="fig" id="figN2"></div>
+    <div class="callout"><b>Chỉnh LM2596 số 2 ra 5,0 V bằng đồng hồ trước khi nối dây N3.</b> Module mới mua thường đang ra 12 V trở lên, cấp thẳng vào sẽ cháy ESP32. Dây N1 lấy ở cọc V+ <b>trước</b> cầu chì (cùng cọc với dây 5), dây N2 vào cầu đấu V− (cùng chỗ với dây 9, 10, 11). Như vậy INA219 chỉ đo dòng của PTC, không cộng dòng của ESP32.</div>
+    <div class="callout bad">Không cấp vào chân 3V3, chỉ cấp vào chân <b>5V</b> (có board ghi 5V0 hoặc VIN). Khi cắm cáp USB để nạp code, rút phích nguồn tổ ong ra trước để hai nguồn 5 V không chạm nhau. Đang thử trên bàn, chưa có nguồn tổ ong, thì bỏ bước này và cấp nguồn bằng cáp USB.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sP">
+    <div class="sheet-head"><span class="step">BƯỚC 1c</span><h2 id="sP">Nguồn 3,3 V riêng cho màn TFT và tụ lọc</h2></div>
+    <p class="note">Ổn áp 3,3 V trên board ESP32 nhỏ: vừa nuôi chip ESP32 (lúc phát Wi-Fi dòng tăng vọt) vừa nuôi đèn nền màn TFT thì bị sụt áp, làm màn chớp tắt và INA219 mất kết nối I2C. Dùng thêm <b>module AMS1117-3.3</b> lấy điện từ ray 5 V để cấp riêng cho màn. Ray 3,3 V của ESP32 chỉ còn nuôi INA219 và DS18B20 (vài mA).</p>
+    <div class="fig" id="figP"></div>
+    <div class="callout"><b>Đủ nguồn cho mọi khối:</b> ray 5 V (LM2596 số 2, chịu tới 2 A) gánh ESP32 tối đa khoảng 0,5 A + relay 70 mA + AMS1117 nuôi màn khoảng 100 mA, tổng khoảng 0,7 A. Ray 3,3 V của ESP32 chỉ còn INA219, DS18B20 và RCWL-9610A, mỗi cái vài mA.</div>
+    <div class="callout bad"><b>Không nối</b> chân VOUT của AMS1117 vào chân 3V3 hay ray + trên của ESP32: hai nguồn 3,3 V đấu chung sẽ chọi nhau. VOUT chỉ đi tới màn (dây T1, T8); GND thì nối chung.</div>
+    <div class="callout"><b>Tụ lọc:</b> C1 (470–1000 µF, 16 V) cắm giữa ray + dưới (5 V) và ray − dưới, càng gần chân 5V của ESP32 càng tốt. C2 (100 µF) cắm giữa VOUT và GND của AMS1117. Tụ hoá có cực: chân dài (+) vào nguồn, chân có vạch trắng (−) vào GND; cắm ngược có thể phồng, nổ.</div>
+    <div class="callout">Chưa có AMS1117: dùng <b>LM2596 số 1</b> chỉnh ra 3,3 V (bước 1c tạm, ngay bên dưới). Không còn LM2596 nào: nếu module màn có IC ổn áp 3 chân (ghi 662K) cạnh jumper <b>J1</b> và J1 đang hở, nối dây T1 (VCC màn) vào ray 5 V; chân LED (T8) lấy ray 3,3 V. J1 đã hàn nối thì không được cấp 5 V.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sP2">
+    <div class="sheet-head"><span class="step">BƯỚC 1c TẠM</span><h2 id="sP2">Chưa có AMS1117: dùng LM2596 số 1 chỉnh ra 3,3 V</h2></div>
+    <p class="note">PTC giờ lấy điện thẳng từ nguồn tổ ong, nên module <b>LM2596 số 1</b> (trước đây hạ áp cho PTC) đang thừa. Chỉnh nó ra <b>3,3 V</b> để cấp riêng cho màn TFT thay cho AMS1117. LM2596 chịu tới 2–3 A nên màn (khoảng 100 mA) không làm sụt nguồn. Dùng cách này thì <b>bỏ qua dây N5, N6 và tụ C2</b> của bước 1c; dây L3, L4 thay cho nguồn của dây T1, T8. Có AMS1117 rồi thì quay lại bước 1c.</p>
+    <div class="fig" id="figP2a"></div>
+    <div class="fig" id="figP2b"></div>
+    <div class="callout bad"><b>Chỉnh LM2596 số 1 ra đúng 3,3 V trước khi nối màn.</b> Module này đang chỉnh ở 12 V (hoặc ra sẵn 12 V trở lên khi mới mua): cấp thẳng vào màn là cháy màn. Tháo dây L3, L4, cắm phích nguồn tổ ong, đo OUT+ với OUT− bằng đồng hồ, vặn biến trở (ngược chiều kim đồng hồ để giảm, nhiều vòng) tới <b>3,3 V</b> (cho phép 3,2–3,4 V). Rút phích rồi mới lắp dây L3, L4.</div>
+    <div class="callout bad"><b>Không nối</b> OUT+ của LM2596 số 1 vào chân 3V3 hay ray + trên của ESP32: hai nguồn 3,3 V đấu chung sẽ chọi nhau. OUT+ chỉ đi tới màn; OUT− nối ray GND chung (dây L5).</div>
+    <div class="callout">Dây L1 lấy ở cọc V+ <b>trước</b> cầu chì (cùng cọc với dây 5 và N1), dây L2 vào cầu đấu V− (cùng chỗ với dây 9, 10, 11, N2). Vẫn giữ tụ <b>C1</b> (470–1000 µF) trên ray 5 V gần ESP32.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sB">
+    <div class="sheet-head"><span class="step">BƯỚC 2</span><h2 id="sB">Điều khiển relay</h2></div>
+    <p class="note">Module relay 1 kênh 6 chân: 3 chân điều khiển <code>DC+</code>, <code>DC−</code>, <code>IN</code> ở một đầu, 3 cực vít <code>NO</code>, <code>COM</code>, <code>NC</code> ở đầu kia. Bước này đấu 3 chân điều khiển; 3 cực vít đã đấu ở bước 1.</p>
+    <div class="fig" id="figB"></div>
+    <div class="callout"><b>DC+ phải lấy 5 V</b> (relay 5 V). Nếu module có jumper <b>H/L</b> (chọn kiểu kích), gạt sang <b>L</b>: firmware đang đặt <code>HEATER_ACTIVE_HIGH 0</code> và kéo IN xuống 0 V để bật, thả nổi để tắt, nên relay nhả được dù ESP32 chỉ ra 3,3 V. Nếu bạn gạt sang H thì phải đổi thành <code>HEATER_ACTIVE_HIGH 1</code>.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sC">
+    <div class="sheet-head"><span class="step">BƯỚC 3</span><h2 id="sC">INA219 (phần đo, chân I2C)</h2></div>
+    <p class="note">Bốn chân này cấp nguồn và truyền số liệu cho INA219. Hai cực VIN+ và VIN− đã đấu ở bước 1. Nguồn VCC lấy từ ray 3,3 V, không đi qua relay. Bus I2C (GPIO17/18) giờ chỉ còn INA219.</p>
+    <div class="fig" id="figC"></div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sD">
+    <div class="sheet-head"><span class="step">BƯỚC 4</span><h2 id="sD">Màn hình TFT ILI9341 2.4"/2.8" (SPI)</h2></div>
+    <p class="note">Màn 240×320 có 9 chân điều khiển ở một hàng: <code>VCC GND CS RESET DC SDI(MOSI) SCK LED SDO(MISO)</code>. Đấu 8 chân đầu, chân <b>SDO(MISO)</b> để trống. Module có cảm ứng (chip XPT2046) còn 5 chân <code>T_CLK T_CS T_DIN T_DO T_IRQ</code>: <b>để trống</b>, không dùng. Khe thẻ nhớ SD không dùng.</p>
+    <div class="fig" id="figD"></div>
+    <div class="callout"><b>Chân VCC và LED nối VOUT của AMS1117</b> (bước 1c), không lấy 3V3 của ESP32 và không nối vào chân GPIO: đèn nền ăn 50–100 mA, còn một chân GPIO chỉ chịu khoảng 40 mA. Firmware để <code>TFT_PIN_BL -1</code> cho cách nối này. Nếu module có jumper <b>J1</b> cạnh ổn áp, để nguyên (hở) khi cấp VCC 3,3 V.</div>
+    <div class="callout">Dây SPI (T3 → T7) nên ngắn dưới 20 cm. Màn bị sọc hoặc trắng xoá thì đổi <code>TFT_SPI_HZ</code> trong <code>tft_ui.h</code> từ 40 MHz xuống 20 MHz. Chữ ngược thì đổi <code>TFT_ROTATION</code> từ 1 sang 3.</div>
+    <div class="callout"><b>Không dùng cảm ứng:</b> 5 chân <code>T_*</code> để trống, không cần thư viện <code>XPT2046_Touchscreen</code>. Bật/tắt dây đốt trên web hoặc app. Firmware đặt <code>TFT_TOUCH 0</code> trong <code>tft_ui.h</code>; muốn dùng lại cảm ứng thì đổi thành 1 và nối thêm 4 dây T_CLK → GPIO47, T_DIN → GPIO39, T_DO → GPIO21, T_CS → GPIO2.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sE">
+    <div class="sheet-head"><span class="step">BƯỚC 5</span><h2 id="sE">Cảm biến nhiệt DS18B20</h2></div>
+    <p class="note">Loại đầu dò chống nước có 3 dây: đỏ = VDD, vàng = DQ, đen = GND. Điện trở <b>R1 4,7 kΩ</b> cắm giữa hàng DQ và ray 3,3 V.</p>
+    <div class="fig" id="figE"></div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sF">
+    <div class="sheet-head"><span class="step">BƯỚC 6</span><h2 id="sF">Cảm biến siêu âm RCWL-9610A (trên nắp bình)</h2></div>
+    <p class="note">RCWL-9610A chạy được ở <b>3,3 V</b> nên ECHO cũng ra 3,3 V: nối thẳng vào GPIO12, không cần điện trở. <b>Chỉ cấp 3,3 V</b>, không cấp 5 V: cấp 5 V thì ECHO ra 5 V, có thể làm hỏng GPIO12.</p>
+    <div class="fig" id="figF"></div>
+    <div class="callout">Không có điện trở 2 kΩ thì dùng 2 điện trở 1 kΩ nối tiếp. Gắn cảm biến cố định trên nắp, mặt cảm biến hướng thẳng xuống đáy bình, cách mặt nước lúc đầy ít nhất 3 cm.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="sT">
+    <div class="sheet-head"><h2 id="sT">Bảng dây</h2></div>
+    <div class="progress">
+      <span id="progress-text" class="mono">0 / 0 đã đấu</span>
+      <div class="bar" aria-hidden="true"><span id="progress-bar"></span></div>
+      <button type="button" class="reset" id="reset">Bỏ hết đánh dấu</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Xong</th><th scope="col">Số</th><th scope="col">Từ</th><th scope="col">Đến</th><th scope="col">Dây</th><th scope="col">Ghi chú</th></tr></thead>
+        <tbody id="wire-body"></tbody>
+      </table>
+    </div>
+    <p class="note">Đánh dấu chỉ lưu trong trình duyệt của bạn.</p>
+  </section>
+
+  <section class="sheet" aria-labelledby="sK">
+    <div class="sheet-head"><h2 id="sK">Kiểm tra trước khi cấp điện</h2></div>
+    <ol class="checks">
+      <li><b>Chỉnh nguồn tổ ong trước.</b> Tháo dây 6 khỏi relay COM. Cắm phích, đo V+ với V− bằng đồng hồ, vặn <b>V-ADJ</b> xuống thấp nhất (khoảng 13,5 V, không quá 15 V). Rút phích, lắp lại dây 6.</li>
+      <li><b>Đúng PTC 12 V.</b> Đo hai chân PTC (đã tháo khỏi mạch): vài Ω tới khoảng 10 Ω. Ra hàng nghìn Ω là bản 220 V, không dùng được.</li>
+      <li><b>Chỉnh LM2596 số 2 ra 5,0 V.</b> Tháo dây N3 khỏi ESP32. Cắm phích nguồn tổ ong, đo OUT+ với OUT− của LM2596 số 2, vặn tới <b>5,0 V</b> (cho phép 4,9–5,1 V). Rút phích, lắp lại dây N3.</li>
+      <li><b>Không chập nguồn.</b> Đồng hồ để thang Ω (nguồn tổ ong và USB đều rút): ray 3,3 V với ray GND, ray 5 V với ray GND không được gần 0 Ω.</li>
+      <li><b>Relay đang nhả.</b> Đo thông mạch COM với NO: phải <b>hở</b>.</li>
+      <li><b>Cắm USB cho ESP32</b> (nguồn tổ ong vẫn rút). Màn TFT sáng, vào thẳng bảng số liệu. Serial Monitor 115200 phải có dòng OK cho màn TFT, INA219 và DS18B20.</li>
+      <li><b>Thử relay</b> bằng sketch <code>test_relay</code>: gõ <code>1</code> nghe "tách", gõ <code>0</code> nghe nhả.</li>
+      <li><b>Hiệu chuẩn mực nước</b> trên web: bình rỗng bấm "Bình rỗng", đổ đúng 1,5 L bấm "Đầy 1,5 L".</li>
+      <li><b>Cuối cùng rút USB rồi cắm phích nguồn tổ ong.</b> ESP32 phải tự khởi động, màn TFT hiện vạch WiFi và chấm MQTT xanh, web hiện Live. Bật PTC trên web: viên "PTC BAT" trên màn chuyển cam, U ≈ 13,5–15 V, I lúc đầu khoảng 1–3 A rồi giảm dần khi PTC nóng. Tắt PTC: U, I, P về ≈ 0.</li>
+    </ol>
+  </section>
+
+  <section class="sheet" aria-labelledby="sX">
+    <div class="sheet-head"><h2 id="sX">Lỗi hay gặp</h2></div>
+    <div class="grid2">
+      <ul class="plain">
+        <li>PTC tắt mà U vẫn còn vài volt: PTC đang đấu vào <b>NC</b> thay vì NO.</li>
+        <li>U chỉ khoảng 5 V khi bật: relay COM đang lấy nhầm ray 5 V thay vì cọc V+ nguồn tổ ong.</li>
+        <li>U đủ 13–15 V mà I chỉ vài mA: PTC bản 220 V, hoặc dây PTC về V− bị hở.</li>
+        <li>I tụt dần, breadboard ấm lên: mạch PTC đang đi qua breadboard hoặc dây jumper.</li>
+        <li>Relay không kêu: DC+ chưa nối 5 V (dây 12), jumper H/L đang ở H, hoặc ESP32 chưa có nguồn.</li>
+        <li>INA219 không thấy: đảo nhầm SDA/SCL, hoặc thiếu dây GND.</li>
+        <li>Màn chớp tắt, INA219 mất I2C khi chạy nguồn tổ ong: màn đang lấy 3V3 của ESP32 → chuyển sang AMS1117 (bước 1c), thêm tụ C1.</li>
+        <li>Màn TFT trắng xoá: sai CS/DC/RESET, hoặc nhầm SDI với SDO. Màn tối hẳn: chân LED chưa nối 3,3 V.</li>
+      </ul>
+      <ul class="plain">
+        <li>Nhiệt độ −127 °C: thiếu điện trở R1 4,7 kΩ hoặc dây vàng chưa vào GPIO7.</li>
+        <li>Mực nước "mất sóng âm": RCWL-9610A chưa có 3,3 V, nhầm TRIG với ECHO, cảm biến bị nghiêng, hoặc miệng bình hẹp.</li>
+        <li>INA219 báo U ≈ 1 V khi PTC tắt, hoặc đo sai: thiếu dây 11 (GND chung giữa cầu đấu V− và ESP32).</li>
+        <li>ESP32 tự khởi động lại khi relay đóng: DC+ đang lấy 3,3 V thay vì 5 V, hoặc LM2596 số 2 chỉnh thấp hơn 4,8 V.</li>
+        <li>Màn TFT có sọc nhiễu: dây SPI quá dài, hạ <code>TFT_SPI_HZ</code> xuống 20 MHz.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+// Một nguồn dữ liệu duy nhất cho bảng dây và các hình.
+const C = { '12v': '12 V', '5v': 'Đỏ', '3v3': 'Cam', gnd: 'Đen', sda: 'Xanh dương', scl: 'Xanh lá', dq: 'Vàng', relay: 'Tím', trig: 'Nâu', echo: 'Xám',
+  cs: 'Hồng', dc: 'Xanh ngọc', rst: 'Xanh rêu', mosi: 'Chàm', sck: 'Cam đậm', miso: 'Xanh rêu đậm', tcs: 'Tím hồng', tirq: 'Xám xanh' };
+const WIRES = [
+  { g: 'Bước 0 · Ray nguồn', n: 1, from: 'ESP32 3V3', to: 'Ray + trên (3,3 V)', c: '3v3' },
+  { n: 2, from: 'ESP32 GND', to: 'Ray − trên (GND)', c: 'gnd' },
+  { n: 3, from: 'ESP32 5V (VBUS)', to: 'Ray + dưới (5 V)', c: '5v', note: 'Có điện khi ESP32 được cấp nguồn' },
+  { n: 4, from: 'Ray − trên', to: 'Ray − dưới', c: 'gnd', note: 'Nối 2 ray GND với nhau' },
+  { g: 'Bước 1 · Mạch công suất PTC', n: 5, from: 'Nguồn tổ ong V+', to: 'Cầu chì 5 A (đầu vào)', c: '12v', thick: true, cname: 'Đỏ, dây to', note: 'Tổ ong 15 V, V-ADJ thấp nhất' },
+  { n: 6, from: 'Cầu chì 5 A (đầu ra)', to: 'Relay COM', c: '12v', thick: true, cname: 'Đỏ, dây to' },
+  { n: 7, from: 'Relay NO', to: 'INA219 VIN+', c: '12v', thick: true, cname: 'Đỏ, dây to', note: 'NC bỏ trống' },
+  { n: 8, from: 'INA219 VIN−', to: 'PTC chân 1', c: '12v', thick: true, cname: 'Đỏ, dây to', note: 'PTC không phân biệt chân' },
+  { n: 9, from: 'PTC chân 2', to: 'Cầu đấu V−', c: 'gnd', thick: true, cname: 'Đen, dây to' },
+  { n: 10, from: 'Cầu đấu V−', to: 'Nguồn tổ ong V−', c: 'gnd', thick: true, cname: 'Đen, dây to' },
+  { n: 11, from: 'Cầu đấu V−', to: 'Ray − dưới (GND)', c: 'gnd', note: 'GND chung, bắt buộc' },
+  { g: 'Bước 1b · Nguồn 5 V cho ESP32', n: 'N1', from: 'Nguồn tổ ong V+', to: 'LM2596 số 2 IN+', c: '12v', cname: 'Đỏ', note: 'Cùng cọc với dây 5, trước cầu chì' },
+  { n: 'N2', from: 'Cầu đấu V−', to: 'LM2596 số 2 IN−', c: 'gnd', note: 'Cùng cầu đấu với dây 9, 10, 11' },
+  { n: 'N3', from: 'LM2596 số 2 OUT+ (5,0 V)', to: 'ESP32 5V', c: '5v', note: 'Chỉnh ra 5,0 V trước khi nối' },
+  { n: 'N4', from: 'LM2596 số 2 OUT−', to: 'ESP32 GND', c: 'gnd', note: 'Một chân GND khác với dây 2' },
+  { g: 'Bước 1c · Nguồn 3,3 V riêng cho màn', n: 'N5', from: 'Ray + dưới (5 V)', to: 'AMS1117 VIN', c: '5v' },
+  { n: 'N6', from: 'Ray − dưới (GND)', to: 'AMS1117 GND', c: 'gnd' },
+  { n: 'C1', from: 'Ray + dưới (5 V)', to: 'Ray − dưới (GND)', cap: '470–1000 µF 16 V', note: 'Chân (−) vào GND, gần chân 5V ESP32' },
+  { n: 'C2', from: 'AMS1117 VOUT', to: 'AMS1117 GND', cap: '100 µF', note: 'Chân (−) vào GND' },
+  { g: 'Bước 1c tạm · LM2596 số 1 ra 3,3 V (chưa có AMS1117)', n: 'L1', from: 'Nguồn tổ ong V+ (trước cầu chì)', to: 'LM2596 số 1 IN+', c: '12v', cname: 'Đỏ', note: 'Cùng cọc với dây 5, N1' },
+  { n: 'L2', from: 'Cầu đấu V−', to: 'LM2596 số 1 IN−', c: 'gnd', note: 'Cùng chỗ với dây N2' },
+  { n: 'L3', from: 'LM2596 số 1 OUT+ (3,3 V)', to: 'TFT VCC', c: '3v3', note: 'Thay nguồn của dây T1; chỉnh 3,3 V trước' },
+  { n: 'L4', from: 'LM2596 số 1 OUT+ (3,3 V)', to: 'TFT LED', c: '3v3', note: 'Thay nguồn của dây T8' },
+  { n: 'L5', from: 'LM2596 số 1 OUT−', to: 'Ray − dưới (GND)', c: 'gnd', note: 'GND chung' },
+  { g: 'Bước 2 · Điều khiển relay', n: 12, from: 'Ray + dưới (5 V)', to: 'Relay DC+', c: '5v', note: 'Relay cần 5 V' },
+  { n: 13, from: 'Ray − (GND)', to: 'Relay DC−', c: 'gnd' },
+  { n: 14, from: 'ESP32 GPIO5', to: 'Relay IN', c: 'relay' },
+  { g: 'Bước 3 · INA219', n: 15, from: 'Ray + trên (3,3 V)', to: 'INA219 VCC', c: '3v3' },
+  { n: 16, from: 'Ray − (GND)', to: 'INA219 GND', c: 'gnd' },
+  { n: 17, from: 'ESP32 GPIO17', to: 'INA219 SDA', c: 'sda' },
+  { n: 18, from: 'ESP32 GPIO18', to: 'INA219 SCL', c: 'scl' },
+  { g: 'Bước 4 · Màn TFT ILI9341 (SPI)', n: 'T1', from: 'AMS1117 VOUT (3,3 V)', to: 'TFT VCC', c: '3v3', note: 'Không lấy 3V3 của ESP32' },
+  { n: 'T2', from: 'Ray − (GND)', to: 'TFT GND', c: 'gnd' },
+  { n: 'T3', from: 'ESP32 GPIO42', to: 'TFT CS', c: 'cs' },
+  { n: 'T4', from: 'ESP32 GPIO41', to: 'TFT RESET', c: 'rst' },
+  { n: 'T5', from: 'ESP32 GPIO40', to: 'TFT DC (RS)', c: 'dc' },
+  { n: 'T6', from: 'ESP32 GPIO39', to: 'TFT SDI (MOSI)', c: 'mosi', note: 'Không phải SDO' },
+  { n: 'T7', from: 'ESP32 GPIO47', to: 'TFT SCK', c: 'sck' },
+  { n: 'T8', from: 'AMS1117 VOUT (3,3 V)', to: 'TFT LED', c: '3v3', note: 'Đèn nền, không nối GPIO' },
+  { g: 'Bước 5 · DS18B20', n: 23, from: 'Ray + trên (3,3 V)', to: 'DS18B20 dây đỏ (VDD)', c: '3v3' },
+  { n: 24, from: 'ESP32 GPIO7', to: 'DS18B20 dây vàng (DQ)', c: 'dq' },
+  { n: 25, from: 'Ray − (GND)', to: 'DS18B20 dây đen (GND)', c: 'gnd' },
+  { n: 'R1', from: 'Hàng DQ (GPIO7)', to: 'Ray + trên (3,3 V)', res: '4,7 kΩ', note: 'Điện trở kéo lên' },
+  { g: 'Bước 6 · RCWL-9610A', n: 26, from: 'Ray + trên (3,3 V)', to: 'RCWL-9610A VCC', c: '3v3', note: 'Không cấp 5 V' },
+  { n: 27, from: 'ESP32 GPIO13', to: 'RCWL-9610A TRIG', c: 'trig' },
+  { n: 28, from: 'RCWL-9610A ECHO', to: 'ESP32 GPIO12', c: 'echo', note: 'Nối thẳng, không cần điện trở' },
+  { n: 29, from: 'Ray − (GND)', to: 'RCWL-9610A GND', c: 'gnd' },
+];
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// Nhãn 3 ký tự (T10…T13) dùng viên bo tròn rộng hơn để chữ không tràn viền.
+const tag = (x, y, n, c) => String(n).length > 2
+  ? `<g class="tag"><rect x="${x - 17}" y="${y - 12}" width="34" height="24" rx="12" class="w-${c}"/><text x="${x}" y="${y}">${n}</text></g>`
+  : `<g class="tag"><circle cx="${x}" cy="${y}" r="12" class="w-${c}"/><text x="${x}" y="${y}">${n}</text></g>`;
+const pin = (x, y) => `<circle class="pin" cx="${x}" cy="${y}" r="4.5"/>`;
+const svg = (h, body, label) => `<svg viewBox="0 0 760 ${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+
+// Sơ đồ dạng thang: bên trái là ray/chân ESP32, bên phải là chân module, mỗi dây một hàng thẳng.
+function ladder({ module, sub, rows, extra = () => '', label, nc = [] }) {
+  const y = (i) => 84 + i * 58;
+  const total = rows.length + nc.length;
+  const h = y(total - 1) + 44;
+  let s = `<rect class="box" x="520" y="16" width="220" height="${h - 30}" rx="10"/>`;
+  s += `<text class="t-title" x="534" y="44">${esc(module)}</text>`;
+  if (sub) s += `<text class="t-sub" x="534" y="61">${esc(sub)}</text>`;
+  rows.forEach((r, i) => {
+    const yy = y(i);
+    s += `<rect class="chip" x="20" y="${yy - 16}" width="210" height="32" rx="7"/>`;
+    s += `<text class="t-chip" x="32" y="${yy + 4.5}">${esc(r.src)}</text>`;
+    if (!r.custom) s += `<path class="wire w-${r.c}" d="M230 ${yy} H520"/>`;
+    s += pin(230, yy) + pin(520, yy);
+    s += `<text class="t-pin" x="534" y="${yy + 4.5}">${esc(r.pin)}</text>`;
+  });
+  nc.forEach((name, k) => {
+    const yy = y(rows.length + k);
+    s += `<path class="nc" d="M498 ${yy} h14 M500 ${yy - 6} l12 12 M512 ${yy - 6} l-12 12" fill="none"/>`;
+    s += pin(520, yy) + `<text class="t-pin" x="534" y="${yy + 4.5}">${esc(name)}</text><text class="t-sub" x="490" y="${yy + 4}" text-anchor="end">để trống</text>`;
+  });
+  s += extra(y);
+  rows.forEach((r, i) => { s += tag(r.tagX ?? 375, y(i), r.n, r.c); });
+  return svg(h, s, label);
+}
+
+function resistorV(x, y1, y2, text) {
+  const mid = (y1 + y2) / 2;
+  return `<path class="wire w-gnd" style="stroke-width:2" d="M${x} ${y1} V${y2}"/>` +
+    `<rect class="res" x="${x - 8}" y="${mid - 15}" width="16" height="30" rx="3"/>` +
+    `<circle class="dot" cx="${x}" cy="${y1}" r="4.5"/><circle class="dot" cx="${x}" cy="${y2}" r="4.5"/>` +
+    `<text class="t-res" x="${x + 16}" y="${mid + 4}">${text}</text>`;
+}
+
+const figs = {
+  fig0: ladder({
+    module: 'Breadboard', sub: 'các ray nguồn', label: 'Bước 0: nối chân nguồn ESP32 ra ray breadboard',
+    rows: [
+      { src: 'ESP32 · 3V3', pin: 'Ray + trên (3,3 V)', c: '3v3', n: 1 },
+      { src: 'ESP32 · GND', pin: 'Ray − trên (GND)', c: 'gnd', n: 2 },
+      { src: 'ESP32 · 5V (VBUS)', pin: 'Ray + dưới (5 V)', c: '5v', n: 3 },
+      { src: 'Ray − trên (GND)', pin: 'Ray − dưới (GND)', c: 'gnd', n: 4 },
+    ],
+  }),
+  figB: ladder({
+    module: 'Module relay 6 chân', sub: 'đầu điều khiển · jumper H/L ở L', label: 'Bước 2: dây điều khiển relay',
+    rows: [
+      { src: 'Ray + dưới (5 V)', pin: 'DC+', c: '5v', n: 12 },
+      { src: 'Ray − (GND)', pin: 'DC−', c: 'gnd', n: 13 },
+      { src: 'ESP32 · GPIO5', pin: 'IN', c: 'relay', n: 14 },
+    ],
+  }),
+  figC: ladder({
+    module: 'INA219', sub: 'header 6 chân', label: 'Bước 3: dây nguồn và I2C của INA219',
+    rows: [
+      { src: 'Ray + trên (3,3 V)', pin: 'VCC', c: '3v3', n: 15 },
+      { src: 'Ray − (GND)', pin: 'GND', c: 'gnd', n: 16 },
+      { src: 'ESP32 · GPIO17', pin: 'SDA', c: 'sda', n: 17 },
+      { src: 'ESP32 · GPIO18', pin: 'SCL', c: 'scl', n: 18 },
+    ],
+  }),
+  figD: ladder({
+    module: 'TFT ILI9341', sub: '2.4"/2.8" · 240×320 · SPI', label: 'Bước 4: dây của màn hình TFT ILI9341',
+    rows: [
+      { src: 'AMS1117 · VOUT', pin: 'VCC', c: '3v3', n: 'T1' },
+      { src: 'Ray − (GND)', pin: 'GND', c: 'gnd', n: 'T2' },
+      { src: 'ESP32 · GPIO42', pin: 'CS', c: 'cs', n: 'T3' },
+      { src: 'ESP32 · GPIO41', pin: 'RESET', c: 'rst', n: 'T4' },
+      { src: 'ESP32 · GPIO40', pin: 'DC (RS)', c: 'dc', n: 'T5' },
+      { src: 'ESP32 · GPIO39', pin: 'SDI (MOSI)', c: 'mosi', n: 'T6' },
+      { src: 'ESP32 · GPIO47', pin: 'SCK', c: 'sck', n: 'T7' },
+      { src: 'AMS1117 · VOUT', pin: 'LED', c: '3v3', n: 'T8' },
+    ],
+    nc: ['SDO (MISO)', '5 chân T_*'],
+  }),
+  figE: ladder({
+    module: 'DS18B20', sub: 'đầu dò chống nước', label: 'Bước 5: dây DS18B20 và điện trở 4,7 kΩ',
+    rows: [
+      { src: 'Ray + trên (3,3 V)', pin: 'Dây đỏ · VDD', c: '3v3', n: 23, tagX: 430 },
+      { src: 'ESP32 · GPIO7', pin: 'Dây vàng · DQ', c: 'dq', n: 24, tagX: 430 },
+      { src: 'Ray − (GND)', pin: 'Dây đen · GND', c: 'gnd', n: 25, tagX: 430 },
+    ],
+    extra: (y) => resistorV(300, y(0), y(1), 'R1 4,7 kΩ'),
+  }),
+  figF: ladder({
+    module: 'RCWL-9610A', sub: 'gắn trên nắp bình', label: 'Bước 6: dây RCWL-9610A',
+    rows: [
+      { src: 'Ray + trên (3,3 V)', pin: 'VCC', c: '3v3', n: 26, tagX: 430 },
+      { src: 'ESP32 · GPIO13', pin: 'TRIG', c: 'trig', n: 27, tagX: 430 },
+      { src: 'ESP32 · GPIO12', pin: 'ECHO', c: 'echo', n: 28, tagX: 430 },
+      { src: 'Ray − (GND)', pin: 'GND', c: 'gnd', n: 29, tagX: 430 },
+    ],
+  }),
+};
+
+figs.figN1 = ladder({
+  module: 'LM2596 số 2', sub: 'đầu vào · chỉnh ra 5,0 V', label: 'Bước 1b: nguồn tổ ong cấp vào LM2596 số 2',
+  rows: [
+    { src: 'Nguồn tổ ong · V+', pin: 'IN+', c: '12v', n: 'N1' },
+    { src: 'Cầu đấu V−', pin: 'IN−', c: 'gnd', n: 'N2' },
+  ],
+});
+figs.figP = ladder({
+  module: 'AMS1117-3.3', sub: 'vào 5 V · ra 3,3 V cho màn', label: 'Bước 1c: AMS1117 lấy điện từ ray 5 V',
+  rows: [
+    { src: 'Ray + dưới (5 V)', pin: 'VIN', c: '5v', n: 'N5' },
+    { src: 'Ray − dưới (GND)', pin: 'GND', c: 'gnd', n: 'N6' },
+  ],
+});
+figs.figP2a = ladder({
+  module: 'LM2596 số 1', sub: 'chỉnh ra 3,3 V cho màn', label: 'Bước 1c tạm: nguồn tổ ong cấp vào LM2596 số 1',
+  rows: [
+    { src: 'Nguồn tổ ong · V+', pin: 'IN+', c: '12v', n: 'L1' },
+    { src: 'Cầu đấu V−', pin: 'IN−', c: 'gnd', n: 'L2' },
+    { src: 'Ray − dưới (GND)', pin: 'OUT−', c: 'gnd', n: 'L5' },
+  ],
+});
+figs.figP2b = ladder({
+  module: 'TFT ILI9341', sub: 'chân nguồn', label: 'Bước 1c tạm: LM2596 số 1 cấp 3,3 V cho màn',
+  rows: [
+    { src: 'LM2596 số 1 · OUT+', pin: 'VCC', c: '3v3', n: 'L3' },
+    { src: 'LM2596 số 1 · OUT+', pin: 'LED', c: '3v3', n: 'L4' },
+  ],
+});
+figs.figN2 = ladder({
+  module: 'ESP32-S3', sub: 'chân nguồn', label: 'Bước 1b: LM2596 số 2 cấp 5 V cho ESP32',
+  rows: [
+    { src: 'LM2596 số 2 · OUT+', pin: '5V', c: '5v', n: 'N3' },
+    { src: 'LM2596 số 2 · OUT−', pin: 'GND', c: 'gnd', n: 'N4' },
+  ],
+});
+
+// Mạch công suất: vẽ tay theo đúng đường đi của dòng điện.
+figs.figA = svg(330, `
+  <rect class="box" x="20" y="40" width="130" height="90" rx="10"/>
+  <text class="t-title" x="30" y="62">Tổ ong</text><text class="t-sub" x="30" y="80">12 V DC</text><text class="t-sub" x="30" y="122">V-ADJ ≈ 12 V</text>
+  <text class="t-pin" x="140" y="69" text-anchor="end">V+</text><text class="t-pin" x="140" y="109" text-anchor="end">V−</text>
+  <rect class="box" x="250" y="50" width="90" height="30" rx="6"/>
+  <path class="wire w-12v" d="M262 65 H328" fill="none"/>
+  <text class="t-title" x="295" y="40" text-anchor="middle">Cầu chì 5 A</text>
+  <rect class="box" x="440" y="30" width="120" height="110" rx="10"/>
+  <text class="t-title" x="500" y="114" text-anchor="middle">Relay</text><text class="t-sub" x="500" y="130" text-anchor="middle">tiếp điểm</text>
+  <text class="t-pin" x="450" y="69">COM</text>
+  <text class="t-pin" x="550" y="59" text-anchor="end">NO</text><text class="t-pin" x="550" y="99" text-anchor="end">NC (bỏ trống)</text>
+  <path class="nc" d="M562 95 h10 M574 89 l12 12 M586 89 l-12 12" fill="none"/>
+  <rect class="box" x="610" y="20" width="130" height="110" rx="10"/>
+  <text class="t-title" x="675" y="88" text-anchor="middle">INA219</text><text class="t-sub" x="675" y="104" text-anchor="middle">cực vít</text>
+  <text class="t-pin" x="620" y="59">VIN+</text><text class="t-pin" x="675" y="124" text-anchor="middle">VIN−</text>
+  <rect class="box" x="610" y="200" width="130" height="80" rx="10"/>
+  <text class="t-title" x="690" y="246" text-anchor="middle">PTC 12 V</text>
+  <text class="t-pin" x="675" y="220" text-anchor="middle">1</text><text class="t-pin" x="622" y="254">2</text>
+  <rect class="box" x="215" y="225" width="140" height="50" rx="8"/>
+  <text class="t-title" x="285" y="246" text-anchor="middle">Cầu đấu V−</text><text class="t-sub" x="285" y="264" text-anchor="middle">domino</text>
+  <rect class="chip" x="30" y="286" width="170" height="32" rx="7"/>
+  <text class="t-chip" x="42" y="306">Ray − dưới (GND)</text>
+  <path class="wire thick w-12v" d="M150 65 H250"/>
+  <path class="wire thick w-12v" d="M340 65 H440"/>
+  <path class="wire thick w-12v" d="M560 55 H610"/>
+  <path class="wire thick w-12v" d="M675 130 V200"/>
+  <path class="wire thick w-gnd" d="M610 250 H355"/>
+  <path class="wire thick w-gnd" d="M215 250 H190 V105 H150"/>
+  <path class="wire w-gnd" d="M285 275 V302 H200"/>
+  ${pin(150, 65)}${pin(150, 105)}${pin(250, 65)}${pin(340, 65)}
+  ${pin(440, 65)}${pin(560, 55)}${pin(560, 95)}${pin(610, 55)}${pin(675, 130)}${pin(675, 200)}${pin(610, 250)}
+  ${pin(355, 250)}${pin(215, 250)}${pin(285, 275)}${pin(200, 302)}
+  ${tag(200, 65, 5, '12v')}${tag(390, 65, 6, '12v')}${tag(585, 55, 7, '12v')}
+  ${tag(675, 165, 8, '12v')}${tag(475, 250, 9, 'gnd')}${tag(190, 180, 10, 'gnd')}${tag(285, 292, 11, 'gnd')}
+`, 'Bước 1: mạch công suất từ nguồn tổ ong 15 V qua cầu chì 5 A, relay, INA219 tới PTC 12 V rồi về cầu đấu V−');
+
+for (const [id, html] of Object.entries(figs)) document.getElementById(id).innerHTML = html;
+
+// Bảng dây + đánh dấu đã đấu (lưu trong trình duyệt). Khoá v2: bản có màn TFT.
+const KEY = 'so-do-dau-day-done-v2';
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { /* bỏ qua */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch { /* bỏ qua */ } };
+
+const body = document.getElementById('wire-body');
+let html = '';
+for (const w of WIRES) {
+  if (w.g) html += `<tr class="group"><td colspan="6">${esc(w.g)}</td></tr>`;
+  const id = `w-${w.n}`;
+  const kind = w.res
+    ? `Điện trở ${esc(w.res)}`
+    : w.cap
+    ? `Tụ ${esc(w.cap)}`
+    : `<span class="sw${w.thick ? ' thick' : ''}" style="border-color:var(--w-${w.c})"></span>${esc(w.cname ?? C[w.c])}`;
+  html += `<tr data-id="${id}"><td><input type="checkbox" id="${id}" aria-label="Đã đấu ${esc(w.n)}"></td>` +
+    `<td class="num">${esc(w.n)}</td><td>${esc(w.from)}</td><td>${esc(w.to)}</td><td>${kind}</td><td>${esc(w.note ?? '')}</td></tr>`;
+}
+body.innerHTML = html;
+
+const total = WIRES.length;
+function refresh() {
+  body.querySelectorAll('tr[data-id]').forEach((tr) => {
+    const on = done.has(tr.dataset.id);
+    tr.classList.toggle('done', on);
+    tr.querySelector('input').checked = on;
+  });
+  document.getElementById('progress-text').textContent = `${done.size} / ${total} đã đấu`;
+  document.getElementById('progress-bar').style.width = `${(done.size / total) * 100}%`;
+}
+body.addEventListener('change', (e) => {
+  const id = e.target.closest('tr')?.dataset.id;
+  if (!id) return;
+  if (e.target.checked) done.add(id); else done.delete(id);
+  save();
+  refresh();
+});
+document.getElementById('reset').addEventListener('click', () => { done.clear(); save(); refresh(); });
+refresh();
+</script>

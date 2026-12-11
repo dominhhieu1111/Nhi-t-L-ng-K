@@ -1,0 +1,16 @@
+node_modules/
+dist/
+data/
+*.ndjson
+*.ndjson.tmp
+.env
+.env.*
+!.env.example
+secrets.h
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+coverage/
+*.crt

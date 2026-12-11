@@ -1,0 +1,29 @@
+{
+  "name": "binh-nuoc-mqtt-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cầu nối MQTT (EMQX Serverless) ↔ Socket.io cho bình nhiệt lượng kế thông minh, kèm web 3D Three.js",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --env-file=.env server.js",
+    "fake-device": "node --env-file=.env scripts/fake-device.js",
+    "local-broker": "node scripts/local-broker.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3",
+    "mqtt": "^5.16.1",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "aedes": "^1.2.0"
+  }
+}
